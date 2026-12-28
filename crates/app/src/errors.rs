@@ -982,13 +982,14 @@ mod tests {
         })));
         let text = tools(&gone);
         assert!(
-            text.starts_with("MDM's list of checked yt-dlp builds could not be downloaded")
-                && text.contains("github.com")
+            text.starts_with(
+                "Vinh Download's list of checked yt-dlp builds could not be downloaded"
+            ) && text.contains("github.com")
                 && text.contains("404"),
             "the list's download failure isn't worded as expected"
         );
         for (why, says) in [
-            (L::Unsigned, "isn't signed by MDM's key"),
+            (L::Unsigned, "isn't signed by Vinh Download's key"),
             (
                 L::Older { got: 4, seen: 5 },
                 "is older than one already used",
@@ -1023,14 +1024,15 @@ mod tests {
         })));
         let text = tools(&gone);
         assert!(
-            text.starts_with("MDM's list of checked ffmpeg builds could not be downloaded")
-                && text.contains("github.com")
+            text.starts_with(
+                "Vinh Download's list of checked ffmpeg builds could not be downloaded"
+            ) && text.contains("github.com")
                 && text.contains("404"),
             "the list's download failure isn't worded as expected"
         );
         assert!(tools_advice(&gone, "ffmpeg").unwrap().contains("ffmpeg"));
         for (why, says) in [
-            (L::Unsigned, "isn't signed by MDM's key"),
+            (L::Unsigned, "isn't signed by Vinh Download's key"),
             (
                 L::Older { got: 4, seen: 5 },
                 "is older than one already used",

@@ -12,15 +12,15 @@ use crate::dialogs::{Outcome, window};
 use crate::winui::{self, ButtonKind, r};
 
 /// The repository: problem reports, releases, source, licences.
-pub const REPO: &str = "https://github.com/anefzaoui/misterdownloadmanager";
+pub const REPO: &str = "https://github.com/vinhhapm/misterdownloadmanager";
 /// The creator's GitHub Sponsors page: Help → Support MDM, About's last line. The website, the
 /// extension's popup and the repository's Sponsor button (.github/FUNDING.yml) point there too.
 pub const SPONSORS: &str = "https://github.com/sponsors/anefzaoui";
 pub(crate) const LATEST: &str =
-    "https://api.github.com/repos/anefzaoui/misterdownloadmanager/releases/latest";
+    "https://api.github.com/repos/vinhhapm/misterdownloadmanager/releases/latest";
 /// The repository on GitHub (`owner/name`): its release pages when GitHub's API refuses for its
 /// rate limit (#1337).
-const REPO_PATH: &str = "anefzaoui/misterdownloadmanager";
+const REPO_PATH: &str = "vinhhapm/misterdownloadmanager";
 /// The running version (`0.6.0-pre.1` between releases, `0.6.0` for one): mdm-version, from
 /// Cargo.toml's one line.
 pub const VERSION: &str = mdm_version::VERSION;
@@ -1031,6 +1031,28 @@ pub(crate) fn template_parts<'a>(template: &'a str, names: &[&str]) -> Vec<(&'a 
     out
 }
 
+/// The credit's picture (`brand::PICTURE`) in `rc`, read once.
+fn credit_picture(ui: &egui::Ui, rc: egui::Rect) {
+    let ctx = ui.ctx();
+    let id = egui::Id::unique("credit-picture");
+    let kept = ctx.data(|d| d.get_temp::<egui::TextureHandle>(id));
+    let texture = kept.or_else(|| {
+        let png = image::ImageFormat::Png;
+        let picture = image::load_from_memory_with_format(crate::brand::PICTURE, png)
+            .inspect_err(|e| tracing::warn!("the credit's picture: {e}"))
+            .ok()?
+            .into_rgba8();
+        let size = [picture.width() as usize, picture.height() as usize];
+        let pixels = egui::ColorImage::from_rgba_unmultiplied(size, &picture);
+        let t = ctx.load_texture("credit-picture", pixels, egui::TextureOptions::LINEAR);
+        ctx.data_mut(|d| d.insert_temp(id, t.clone()));
+        Some(t)
+    });
+    if let Some(t) = texture {
+        egui::Image::new((t.id(), rc.size())).paint_at(ui, rc);
+    }
+}
+
 pub struct About;
 
 impl About {
@@ -1093,6 +1115,24 @@ impl About {
                     about,
                 );
                 let mut below = o.y + 72.0 + 13.0 * lines as f32;
+                // This fork's credit, its picture in the logo's column, and the original's.
+                credit_picture(ui, r(o, 18.0, below + 4.0 - o.y, 44.0, 40.6));
+                let credit = below + 16.0;
+                winui::text(&p, o.x + 80.0, credit, crate::brand::CREDIT, ink);
+                winui::text(
+                    &p,
+                    o.x + 80.0,
+                    credit + 16.0,
+                    crate::brand::BASED_ON,
+                    winui::MUTED(),
+                );
+                spoken_line(
+                    ui,
+                    r(o, 80.0, credit - 8.0 - o.y, 324.0, 32.0),
+                    "about-credit",
+                    &format!("{}. {}", crate::brand::CREDIT, crate::brand::BASED_ON),
+                );
+                below = credit + 24.0;
                 // Who makes it: the maintainer and the contributors, each a link (his GitHub
                 // profile; the website's contributors page in this language). On Android (and in
                 // the phone's preview on a desktop, MDM_PHONE).

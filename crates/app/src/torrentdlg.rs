@@ -4265,7 +4265,7 @@ mod tests {
             (
                 "assoc",
                 CheckBox,
-                "Open magnet links and .torrent files with Mister Download Manager",
+                "Open magnet links and .torrent files with Vinh Download",
                 TAB_GENERAL,
             ),
             (

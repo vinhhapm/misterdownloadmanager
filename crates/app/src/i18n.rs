@@ -261,19 +261,23 @@ pub const fn mark(source: &'static str) -> &'static str {
 /// The translation of `source` (English); `source` itself when there is none.
 pub fn t(source: &str) -> &str {
     let l = lang();
-    base().t(l, source)
+    crate::brand::shown(base().t(l, source))
 }
 
 /// The translation of `source` in `context` (the same English with different meanings).
 pub fn tc<'a>(context: &str, source: &'a str) -> &'a str {
     let l = lang();
-    base().tc(l, context, source)
+    crate::brand::shown(base().tc(l, context, source))
 }
 
 /// A count: `one` / `other` templates with `{n}` (plural rules of the language).
 pub fn tn(n: u64, one: &str, other: &str) -> String {
     let l = lang();
-    base().trn(l, n, one, other)
+    let text = base().trn(l, n, one, other);
+    match crate::brand::renamed(&text) {
+        Some(renamed) => renamed,
+        None => text,
+    }
 }
 
 /// Fill a translated template's `{name}` slots.

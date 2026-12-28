@@ -2311,7 +2311,7 @@ mod tests {
             Found::Failed("yt-dlp failed: [youtube] x: The page needs to be reloaded.".into());
         assert_eq!(
             picked.poll(&c.token, now).notice.map(|n| n.text).as_deref(),
-            Some("The yt-dlp you picked may be out of date; MDM updates its own copy.")
+            Some("The yt-dlp you picked may be out of date; Vinh Download updates its own copy.")
         );
         // MDM's own yt-dlp: no such notice.
         let mut own = Lookups::default();

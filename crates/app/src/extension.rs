@@ -1778,11 +1778,11 @@ mod tests {
         println!("{line}\n{unknown}\n{}", refused_how());
         assert_eq!(
             line,
-            "macOS keeps Mister Download Manager out of Google Chrome's folder."
+            "macOS keeps Vinh Download out of Google Chrome's folder."
         );
         assert_eq!(
             unknown,
-            "macOS keeps Mister Download Manager out of a browser's folder."
+            "macOS keeps Vinh Download out of a browser's folder."
         );
         assert!(refused_how().contains("Privacy & Security → Full Disk Access"));
         let check = refused_check(&chrome);

@@ -50,7 +50,7 @@ pub fn options_answer(was: Option<bool>, ticked: bool) -> Option<bool> {
 pub fn release(s: &Session) -> bool {
     let test = crate::crash::testing()
         && std::env::var_os("MDM_CRASH_TEST_RELEASE").is_some_and(|v| v == "1");
-    test || is_release(s, cfg!(debug_assertions))
+    test || (crate::brand::CRASH_RELAY && is_release(s, cfg!(debug_assertions)))
 }
 
 fn is_release(s: &Session, debug: bool) -> bool {

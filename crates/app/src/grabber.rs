@@ -3004,10 +3004,7 @@ mod tests {
         match &g.links[0].state {
             LinkState::Failed { short, full } => {
                 assert_eq!(short, "Needs a sign-in");
-                assert!(
-                    full.contains("Download with Mister Download Manager"),
-                    "{full}"
-                );
+                assert!(full.contains("Download with Vinh Download"), "{full}");
             }
             other => panic!("{other:?}"),
         }

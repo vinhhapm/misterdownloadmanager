@@ -1,3 +1,14 @@
+# Vinh Download
+
+<p><img src="crates/app/assets/vh.png" alt="VH" width="64"></p>
+
+**Created by VH.** A modified version of [Mister Download Manager](https://github.com/anefzaoui/misterdownloadmanager)
+by Ahmed Nefzaoui and contributors, under the same licence, the [GNU GPL, version 3 or later](LICENSE).
+Changed since December 2026: the name, the credits, where updates come from, and no automatic crash
+reports. The original project's README follows; its download links lead to the original app.
+
+---
+
 # Mister Download Manager
 
 <p align="center">

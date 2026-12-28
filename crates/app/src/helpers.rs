@@ -2303,11 +2303,11 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         assert_eq!(
             downloading_own(Some(dir.path()), Tool::GalleryDl),
-            "Downloading MDM's own copy..."
+            "Downloading Vinh Download's own copy..."
         );
         assert_eq!(
             downloading_own(None, Tool::Node),
-            "Downloading MDM's own copy..."
+            "Downloading Vinh Download's own copy..."
         );
     }
 }

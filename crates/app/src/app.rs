@@ -35748,10 +35748,7 @@ mod when_done_wait_tests {
         };
         let mut t = WhenDoneCountdown::new(exit);
         let waiting = t.step(1, t0);
-        assert_eq!(
-            t.lines(waiting)[1],
-            "After that, Mister Download Manager will exit."
-        );
+        assert_eq!(t.lines(waiting)[1], "After that, Vinh Download will exit.");
         // #2487: Exit counts down 10 s once nothing runs, and a Cancel in them keeps MDM open
         // (`answer`); then it acts.
         let left = |s| match s {
@@ -35767,7 +35764,7 @@ mod when_done_wait_tests {
             t.lines(four_in),
             [
                 "No download is running any more.",
-                "Mister Download Manager will exit in 6 seconds."
+                "Vinh Download will exit in 6 seconds."
             ]
         );
         assert!(matches!(
