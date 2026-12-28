@@ -152,6 +152,10 @@
 // put back byte for byte at the end (E2E_REPLACE_HOST=1 lets it replace a copy already
 // registered there); the cases that read the app's windows (UI Automation) are skipped.
 //
+// macOS: Chrome, Brave and Edge only. Nothing is registered: the host's manifest is written into the
+// run's own browser profile, which is where Chromium reads it from with --user-data-dir, so your
+// browsers' folders and an installed copy are never touched. tools/extension/pack_mac.py packs.
+//
 // Ports: each server this run starts (the lab server, the proxy, the remote case's headless MDM,
 // Firefox's remote protocol) listens on a free port the system picks, so two runs side by side
 // never meet. E2E_PORT=<n> fixes them from one base instead: the lab server on n, the proxy on
@@ -351,6 +355,7 @@ const pf = process.env.ProgramFiles || "C:\\Program Files";
 const pf86 = process.env["ProgramFiles(x86)"] || "C:\\Program Files (x86)";
 const local = process.env.LOCALAPPDATA || "";
 const WIN = process.platform === "win32";
+const MAC = process.platform === "darwin";
 const BROWSERS = WIN
   ? {
       chrome: ["chromium", [`${pf}\\Google\\Chrome\\Application\\chrome.exe`, `${local}\\Google\\Chrome\\Application\\chrome.exe`]],
@@ -361,6 +366,12 @@ const BROWSERS = WIN
       firefox: ["firefox", [`${pf}\\Mozilla Firefox\\firefox.exe`, `${pf86}\\Mozilla Firefox\\firefox.exe`]],
       // Firefox's family: the same driver (E2E_WATERFOX: a copy unpacked elsewhere).
       waterfox: ["firefox", [process.env.E2E_WATERFOX || "", `${pf}\\Waterfox\\waterfox.exe`].filter(Boolean)],
+    }
+  : MAC
+  ? {
+      chrome: ["chromium", ["/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"]],
+      brave: ["chromium", ["/Applications/Brave Browser.app/Contents/MacOS/Brave Browser"]],
+      edge: ["chromium", ["/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge"]],
     }
   : // Linux (the lab's VM: tools/lab/linux-vm).
     {
@@ -1379,6 +1390,14 @@ async function mdmList() {
 // The running copies of target/release's app (each with its crash monitor, the same program with
 // --crash-monitor): [pid, is the monitor]. A headless one (the remote case's server) isn't one.
 function appProcesses() {
+  if (MAC) {
+    const out = spawnSync("ps", ["-axww", "-o", "pid=,command="], { encoding: "utf8" }).stdout;
+    return out
+      .split("\n")
+      .map((l) => /^\s*(\d+) (.*)$/.exec(l))
+      .filter((m) => m && (m[2] === appExe || m[2].startsWith(`${appExe} `)) && !m[2].includes("--headless"))
+      .map((m) => [Number(m[1]), m[2].includes("--crash-monitor")]);
+  }
   if (!WIN) {
     // /proc: each process's program and arguments.
     const found = [];
@@ -5756,7 +5775,7 @@ thumb.addEventListener("mouseleave", () => { preview.classList.add("off"); docum
       if (theirs.length) throw new Error(`refused: ${theirs.map(brief).join("; ")}`);
       if (!mdm.length) throw new Error("no request for the file");
       const said = await until("the popup's word", 5000, () => popup.evaluate(`document.getElementById("media-said").textContent`));
-      if (!/Sent to Mister Download Manager/.test(said)) throw new Error(`the popup said "${said}"`);
+      if (!/Sent to (Mister Download Manager|Vinh Download)/.test(said)) throw new Error(`the popup said "${said}"`);
       // Each stream: the Download video window, for its manifest.
       const pid = appPid();
       const opened = [];
@@ -8763,6 +8782,17 @@ const TEST_HOST_KEYS = {
   firefox: "Software\\Mozilla\\NativeMessagingHosts",
   waterfox: "Software\\Mozilla\\NativeMessagingHosts",
 };
+// macOS: the host's manifest for the extension packed here, in the run's folder.
+function macManifest(nmhost) {
+  const key = JSON.parse(fs.readFileSync(path.join(chromiumExtension, "manifest.json"), "utf8")).key;
+  const hex = crypto.createHash("sha256").update(Buffer.from(key, "base64")).digest("hex").slice(0, 32);
+  const id = [...hex].map((c) => String.fromCharCode(97 + parseInt(c, 16))).join("");
+  const file = path.join(work, "host", `${HOST}.json`);
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, JSON.stringify({ name: HOST, description: "test", path: nmhost, type: "stdio", allowed_origins: [`chrome-extension://${id}/`] }, null, 2));
+  return file;
+}
+
 function testHost(name, browsers, nmhost) {
   if (!WIN) throw new Error("E2E_HOST_NAME: Windows only");
   if (!/^[a-z0-9_]+(\.[a-z0-9_]+)+$/.test(name) || name === HOST) throw new Error(`E2E_HOST_NAME: ${name} isn't a test host name`);
@@ -8986,13 +9016,15 @@ async function run() {
     // machine's (E2E_REPLACE_HOST=1) may be replaced while the run lasts. E2E_HOST_NAME never
     // touches the real name (testHost), so it runs beside an installed copy.
     const key = "HKCU\\Software\\Google\\Chrome\\NativeMessagingHosts\\com.misterdownloadmanager.host";
-    const installed = WIN ? spawnSync("reg", ["query", key], { stdio: "ignore" }).status === 0 : regSnapshot().some((m) => m.bytes) && process.env.E2E_REPLACE_HOST !== "1";
+    const installed = MAC ? false : WIN ? spawnSync("reg", ["query", key], { stdio: "ignore" }).status === 0 : regSnapshot().some((m) => m.bytes) && process.env.E2E_REPLACE_HOST !== "1";
     if (installed && !process.env.E2E_HOST_NAME) {
       throw new Error("Mister Download Manager's host is already registered (an installed copy): not touching it (E2E_HOST_NAME runs beside it)");
     }
     regBefore = regSnapshot(path.join(work, "registry", "before"));
     if (process.env.E2E_HOST_NAME) {
       test = testHost(process.env.E2E_HOST_NAME, names, nmhost);
+    } else if (MAC) {
+      written = [macManifest(nmhost)];
     } else {
       registered = true;
       const reg = spawnSync(nmhost, ["--register"], { encoding: "utf8" });

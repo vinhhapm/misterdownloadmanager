@@ -48,7 +48,7 @@ The Mac app carries the Safari extension: there is nothing to download. Safari 1
 
 1. Drag MDM to Applications and start it once. MDM's **Add Mister Download Manager to your browser** window lists Safari: **How to Add** shows the steps below.
 2. In Safari open **Settings → Extensions** and tick **Mister Download Manager**. Click **Always Allow on Every Website**: the extension needs to read the site to pass your sign-in on.
-3. While the app is not notarized by Apple (MDM's builds aren't yet), Safari lists the extension only with unsigned extensions allowed: **Settings → Advanced** → **Show features for web developers**, then **Settings → Developer** → **Allow unsigned extensions**. Safari forgets that setting each time it quits.
+3. Only for a build without a developer's signature (`tools/installer/install-mac.sh` signs with the certificate in your keychain, and this step is then not needed): Safari lists the extension only with unsigned extensions allowed: **Settings → Advanced** → **Show features for web developers**, then **Settings → Developer** → **Allow unsigned extensions**. Safari forgets that setting each time it quits.
 
 Safari lets an extension neither see nor stop the browser's downloads, so what works differs from the other browsers:
 

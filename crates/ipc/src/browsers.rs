@@ -898,11 +898,25 @@ pub fn windows_repair(user: Option<&Holder>, machine: Option<&Holder>) -> Repair
 /// (None: there is none yet). One that works naming another copy is left alone; one naming this
 /// program is written again (its allowed extensions may have changed), and one that leads
 /// nowhere is taken over (#818).
+///
+/// This fork's Mac app takes the original app's place too: with both installed, the browsers
+/// would go on starting the original for a download. The original never takes it back by itself
+/// (the rule above is its own).
 pub fn takes_over(existing: Option<&Holder>, program: &Path) -> bool {
     match existing {
-        Some(Holder::Alive(named)) => same_file(named, program),
+        Some(Holder::Alive(named)) => {
+            same_file(named, program) || (in_app(program, FORK_APP) && in_app(named, ORIGINAL_APP))
+        }
         _ => true,
     }
+}
+
+const FORK_APP: &str = "Vinh Download.app";
+const ORIGINAL_APP: &str = "Mister Download Manager.app";
+
+/// Whether `program` is inside the Mac app bundle named `bundle`.
+fn in_app(program: &Path, bundle: &str) -> bool {
+    program.ancestors().any(|p| p.ends_with(bundle))
 }
 
 /// The same file, by its full path.
@@ -1773,6 +1787,23 @@ mod tests {
 
     /// #818: Linux and macOS, at a start: a manifest that works naming another copy stays; this
     /// copy's own is written again, and one that leads nowhere is taken over.
+    #[test]
+    fn the_mac_app_takes_the_original_apps_place_and_not_the_other_way() {
+        let at = |app: &str| {
+            PathBuf::from(format!(
+                "/Applications/{app}/Contents/MacOS/misterdownloadmanager-nmhost"
+            ))
+        };
+        let (ours, original) = (at(FORK_APP), at(ORIGINAL_APP));
+        assert!(takes_over(Some(&Holder::Alive(original.clone())), &ours));
+        assert!(!takes_over(Some(&Holder::Alive(ours.clone())), &original));
+        // Another copy of this app, and one that only sounds like the original, stay.
+        let other = PathBuf::from("/Users/a").join(ours.strip_prefix("/").unwrap());
+        assert!(!takes_over(Some(&Holder::Alive(other)), &ours));
+        let near = at("My Mister Download Manager.app");
+        assert!(!takes_over(Some(&Holder::Alive(near)), &ours));
+    }
+
     #[test]
     fn a_start_takes_over_only_what_leads_nowhere() {
         let d = tempfile::tempdir().unwrap();

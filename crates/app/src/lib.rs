@@ -901,7 +901,10 @@ fn app() -> eframe::Result {
         .window
         .filter(|_| scale::test_zoom().is_none() && !offscreen())
         .filter(|[x, y, w, h]| *w >= 600 && *h >= 300 && on_a_screen(x + 40, y + 10));
-    let size = saved.map_or([930.0 * z, 470.0 * z], |[_, _, w, h]| [w as f32, h as f32]);
+    let mac = theme::startup_id(&loaded.settings.theme) == mac::ID;
+    // The Mac look has a sidebar, two-line rows and an inspector to show.
+    let first = if mac { [1120.0, 640.0] } else { [930.0, 470.0] };
+    let size = saved.map_or(first.map(|v| v * z), |[_, _, w, h]| [w as f32, h as f32]);
     // MDM_PHONE=1 (phone.rs): a phone's screen (a Pixel's 412 × 892 points), to look at the
     // phone's layout on a desktop; MDM_PHONE=360, a phone that many points wide.
     let phone_var = std::env::var("MDM_PHONE").ok();
@@ -1002,7 +1005,8 @@ fn app() -> eframe::Result {
         {
             main.set_visible(false);
         }
-        scale::start(&cc.egui_ctx, z);
+        let theme = theme::startup_id(&loaded.settings.theme);
+        scale::start(&cc.egui_ctx, z, &theme);
         // The phone's layout looked at on a desktop (MDM_PHONE): its dialogs in the window, as
         // Android has them (one window), not windows of their own.
         if phone {

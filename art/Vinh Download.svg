@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <!-- Vinh Download's icon, drawn for it: a V that is also the head of a download arrow, over
+       the tray it lands in, on macOS's icon grid (an 824 px tile in 1024). -->
+  <defs>
+    <linearGradient id="tile" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#37b6ff"/><stop offset="0.55" stop-color="#0a72f0"/><stop offset="1" stop-color="#0b3fc4"/>
+    </linearGradient>
+    <linearGradient id="shine" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.28"/><stop offset="0.55" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="left" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#e3f1ff"/>
+    </linearGradient>
+    <linearGradient id="right" x1="1" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#b9f3ff"/><stop offset="1" stop-color="#5fd4ff"/>
+    </linearGradient>
+  </defs>
+  <rect x="100" y="100" width="824" height="824" rx="190" fill="url(#tile)"/>
+  <rect x="100" y="100" width="824" height="824" rx="190" fill="url(#shine)"/>
+  <!-- The V: two strokes meeting in the arrow's point. -->
+  <path fill="none" stroke="url(#right)" stroke-width="112" stroke-linecap="round" d="M718 300L512 622"/>
+  <path fill="none" stroke="url(#left)" stroke-width="112" stroke-linecap="round" d="M306 300L512 622"/>
+  <!-- The tray. -->
+  <path fill="none" stroke="#ffffff" stroke-width="64" stroke-linecap="round" d="M330 776H694"/>
+</svg>

@@ -439,9 +439,9 @@ impl ListState {
             .collect();
         self.visible = std::array::from_fn(|c| SHOWN.contains(&c));
         self.widths[0] = 260.0;
-        self.widths[2] = 84.0;
-        self.widths[RATE] = 96.0;
-        self.widths[4] = 88.0;
+        self.widths[2] = 76.0;
+        self.widths[RATE] = 86.0;
+        self.widths[4] = 76.0;
         self.name_fits = true;
     }
 
@@ -904,7 +904,7 @@ pub fn show(
             .filter(|c| **c != 0)
             .map(|c| st.widths[*c])
             .sum();
-        st.widths[0] = (client_w - others).floor().max(190.0);
+        st.widths[0] = (client_w - others).floor().max(180.0);
     }
     let content_w: f32 = st.shown().iter().map(|c| st.widths[*c]).sum();
     let rows_h = rows.len() as f32 * row_h();
@@ -1133,7 +1133,7 @@ pub fn show(
         text_font(
             &clip,
             font.clone(),
-            x0 + if mac && *c == 0 { 16.0 } else { 6.0 },
+            x0 + if mac && *c == 0 { 14.0 } else { 6.0 },
             ct + columns::TITLE_BASELINE + if mac { 2.0 } else { 0.0 },
             &label,
             if mac { MUTED() } else { TEXT() },
@@ -1347,10 +1347,10 @@ pub fn show(
                     } else {
                         winui::SELECTED_INACTIVE()
                     };
-                    bp.rect_filled(rc, 8.0, fill);
+                    bp.rect_filled(rc, 7.0, fill);
                 }
                 if has_focus {
-                    winui::focus_ring_round(&bp, rc, 8.0);
+                    winui::focus_ring_round(&bp, rc, 7.0);
                 }
             } else if sel || has_focus {
                 // The row above its grid line; the focused row has a dotted outline (every other
@@ -1384,13 +1384,13 @@ pub fn show(
                 // The file-type icon sits in the File Name column, wherever it is.
                 let tx = if mac && *c == 0 {
                     let at = Rect::from_min_size(
-                        pos2(x0 + 14.0, top + ((row_h() - 28.0) / 2.0).floor()),
-                        egui::vec2(28.0, 28.0),
+                        pos2(x0 + 12.0, top + ((row_h() - 24.0) / 2.0).floor()),
+                        egui::vec2(24.0, 24.0),
                     );
                     let cell = Rect::from_min_max(pos2(*x0, top), pos2(*x1, top + row_h()));
                     let clip = bp.with_clip_rect(screen(cell.intersect(body)));
                     ShellIcons::paint_rect(ui, &clip, &row.icon, screen(at));
-                    x0 + 50.0
+                    x0 + 43.0
                 } else if *c == 0 {
                     icons.paint_in(ui, &bp, row.icon.clone(), pos2(x0 + 4.0, top));
                     x0 + 22.0
@@ -1844,7 +1844,7 @@ fn fit_width(p: &egui::Painter, font: &egui::FontId, col: usize, rows: &dyn Rows
         return (6.0 + widest + 8.0).ceil().max(MIN_WIDTH);
     }
     let lead = match col {
-        0 if crate::mac::on() => 62.0,
+        0 if crate::mac::on() => 54.0,
         0 => 22.0,
         _ => 6.0,
     };

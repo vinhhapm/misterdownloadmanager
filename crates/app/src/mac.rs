@@ -14,25 +14,28 @@ use crate::winui;
 
 /// The theme's id.
 pub const ID: &str = "mac";
-/// The bar over the list: the title, the buttons, the search box.
-pub const BAR_H: f32 = 52.0;
+/// What this look draws every window at (`scale::device`): the dialogs are laid out for 11 px
+/// text, and a Mac's is 13 pt. The sizes below are before it.
+pub const ZOOM: f32 = 13.0 / 11.0;
+/// The bar over the list, as tall on screen as the system's own (52 points): the title, the buttons, the search box.
+pub const BAR_H: f32 = 52.0 / ZOOM;
 /// The strip under the list.
-pub const STRIP_H: f32 = 30.0;
+pub const STRIP_H: f32 = 26.0;
 /// The sidebar as it first is; it is never narrower than [`SIDEBAR_MIN`].
-pub const SIDEBAR_W: u32 = 208;
-pub const SIDEBAR_MIN: f32 = 172.0;
+pub const SIDEBAR_W: u32 = 180;
+pub const SIDEBAR_MIN: f32 = 148.0;
 /// The inspector (the preview pane) as it first is.
-pub const INSPECTOR_W: u32 = 250;
+pub const INSPECTOR_W: u32 = 222;
 /// The sidebar's foot: the credit and the memory in use.
-const FOOT_H: f32 = 56.0;
-const ROW_H: f32 = 28.0;
+const FOOT_H: f32 = 48.0;
+const ROW_H: f32 = 24.0;
 /// Room for the system's close, minimize and zoom buttons at the window's left.
 #[cfg(target_os = "macos")]
-const LIGHTS_W: f32 = 84.0;
-const SEARCH_W: f32 = 160.0;
-const BUTTON_W: f32 = 34.0;
-const BUTTON_H: f32 = 28.0;
-const ARROW_W: f32 = 14.0;
+const LIGHTS_W: f32 = 84.0 / ZOOM;
+const SEARCH_W: f32 = 140.0;
+const BUTTON_W: f32 = 30.0;
+const BUTTON_H: f32 = 24.0;
+const ARROW_W: f32 = 12.0;
 
 /// Whether the main window is drawn this way now.
 pub fn on() -> bool {
@@ -41,16 +44,16 @@ pub fn on() -> bool {
 
 /// The main window's text.
 pub fn font() -> FontId {
-    FontId::proportional(crate::theme::font_size(13.0))
+    FontId::proportional(crate::theme::font_size(11.0))
 }
 /// Counts, the second line of a row.
 pub fn small() -> FontId {
-    FontId::proportional(crate::theme::font_size(11.0))
+    FontId::proportional(crate::theme::font_size(10.0))
 }
 
 /// The baseline of a line of [`font`] in the middle of `top..top + h`.
 fn middle(top: f32, h: f32) -> f32 {
-    top + (h / 2.0).round() + 4.5
+    top + (h / 2.0).round() + 4.0
 }
 
 /// The first start with this look (macOS): it takes the place of the classic one, unless another
@@ -58,6 +61,10 @@ fn middle(top: f32, h: f32) -> f32 {
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 pub fn first_start(loaded: &mut crate::store::Loaded) {
     let s = &mut loaded.settings;
+    // Its first version's own widths, given before it was drawn at [`ZOOM`]: the same on screen.
+    if s.theme == ID && (s.categories_width, s.preview_width) == (208, 250) {
+        (s.categories_width, s.preview_width) = (SIDEBAR_W, INSPECTOR_W);
+    }
     if std::mem::replace(&mut s.mac_look_given, true) || s.theme != "classic" {
         return;
     }
@@ -178,20 +185,20 @@ pub fn toolbar(
         event = Some(ToolbarEvent::Context(at));
     }
     let (lead, trail) = lights(ui.ctx());
-    let left = rc.left() + if bar.alone { lead.max(16.0) } else { 16.0 };
+    let left = rc.left() + if bar.alone { lead.max(14.0) } else { 14.0 };
     let right = rc.right() - trail.max(12.0);
 
     // The search box at the end, narrower where the window is.
     let search_w = SEARCH_W.min(((right - left) * 0.3).floor());
     let mid = rc.center().y.floor();
-    let field = Rect::from_min_max(pos2(right - search_w, mid - 14.0), pos2(right, mid + 14.0));
+    let field = Rect::from_min_max(pos2(right - search_w, mid - 12.0), pos2(right, mid + 12.0));
     search_box(ui, field, bar.search);
 
     // The buttons before it, then the title in what is left.
     let drops = |i: &Icon| matches!(i, Icon::StartQueue | Icon::StopQueue | Icon::AddTorrent);
     let width = |i: &Icon| BUTTON_W + if drops(i) { ARROW_W } else { 0.0 };
     let end = field.left() - 12.0;
-    let room = end - left - 90.0;
+    let room = end - left - 78.0;
     let whole: f32 = all.iter().map(|b| width(&b.0)).sum();
     let mut shows = all.len();
     if whole > room {
@@ -209,11 +216,11 @@ pub fn toolbar(
         all[..shows].iter().map(|b| width(&b.0)).sum::<f32>() + if more { BUTTON_W } else { 0.0 };
     let mut x = end - taken;
     let title = FontId::new(
-        crate::theme::font_size(15.0),
+        crate::theme::font_size(13.0),
         winui::tahoma_bold().family.clone(),
     );
     let shown = winui::ellipsize(&p, &title, bar.title, (x - left - 12.0).max(20.0));
-    winui::text_font(&p, title, left, mid + 5.0, &shown, c.text);
+    winui::text_font(&p, title, left, mid + 4.5, &shown, c.text);
 
     let bar_ui = ui.new_child(egui::UiBuilder::new().accessibility_parent(grip.id));
     let stops = shows + usize::from(more);
@@ -254,8 +261,8 @@ pub fn toolbar(
         if let Some(fill) = lit {
             p.rect_filled(winui::rect(part), 6.0, fill);
         }
-        let at = Rect::from_center_size(pos2(x + BUTTON_W / 2.0, mid), vec2(19.0, 19.0));
-        icon.image_at(*enabled, 19.0 * ui.pixels_per_point())
+        let at = Rect::from_center_size(pos2(x + BUTTON_W / 2.0, mid), vec2(16.0, 16.0));
+        icon.image_at(*enabled, 16.0 * ui.pixels_per_point())
             .paint_at(ui, winui::rect(at));
         if drops(icon) {
             let head = Rect::from_min_size(pos2(x + BUTTON_W, mid - 2.0), vec2(7.0, 4.0));
@@ -294,7 +301,7 @@ pub fn toolbar(
         if resp.hovered() {
             p.rect_filled(winui::rect(part), 6.0, c.toolbar_hot);
         }
-        winui::text_font(&p, font(), x + 13.0, mid + 4.0, "»", c.text);
+        winui::text_font(&p, font(), x + 11.0, mid + 3.5, "»", c.text);
         if resp.clicked() {
             event = Some(ToolbarEvent::More(shows, foot(x)));
         }
@@ -367,8 +374,8 @@ fn search_box(ui: &mut Ui, rc: Rect, value: &mut String) {
     let hint = crate::i18n::t("Search");
     p.rect_filled(shown, 7.0, c.toolbar_hot);
     let inner = Rect::from_min_max(
-        pos2(rc.left() + 26.0, rc.top() + 5.0),
-        pos2(rc.right() - 8.0, rc.bottom() - 4.0),
+        pos2(rc.left() + 22.0, rc.top() + 5.0),
+        pos2(rc.right() - 8.0, rc.bottom() - 2.0),
     );
     let resp = ui.put(
         winui::rect(inner),
@@ -399,12 +406,12 @@ fn search_box(ui: &mut Ui, rc: Rect, value: &mut String) {
     }
     let ink = egui::Stroke::new(1.5, c.muted);
     let eye = winui::rect(Rect::from_center_size(
-        pos2(rc.left() + 13.0, rc.center().y - 1.0),
+        pos2(rc.left() + 11.0, rc.center().y - 1.0),
         vec2(0.0, 0.0),
     ))
     .min;
-    p.circle_stroke(eye, 4.5, ink);
-    p.line_segment([eye + vec2(3.3, 3.3), eye + vec2(6.6, 6.6)], ink);
+    p.circle_stroke(eye, 3.8, ink);
+    p.line_segment([eye + vec2(2.8, 2.8), eye + vec2(5.6, 5.6)], ink);
 }
 
 /// The sidebar in `rc`, the window's whole height: the Categories tree's nodes `rows` as rounded
@@ -522,19 +529,19 @@ pub fn sidebar(
             };
             tp.rect_filled(on_screen, 6.0, fill);
         }
-        let in_by = 18.0 * r.level as f32;
+        let in_by = 15.0 * r.level as f32;
         // The branch's arrow: right when shut, down when open.
         if let Some(open) = r.expander {
             let at = winui::rect(Rect::from_center_size(
-                pos2(row.left() + 10.0, row.center().y),
+                pos2(row.left() + 9.0, row.center().y),
                 vec2(0.0, 0.0),
             ))
             .min;
             branch_arrow(&tp, at, open, c.muted);
         }
         let icon = winui::rect(Rect::from_center_size(
-            pos2(row.left() + 29.0 + in_by, row.center().y),
-            vec2(16.0, 16.0),
+            pos2(row.left() + 25.0 + in_by, row.center().y),
+            vec2(14.0, 14.0),
         ));
         let blue = if target { c.selection_text } else { c.accent };
         let themed = matches!(r.icon, IconKey::Themed(need, _)
@@ -553,7 +560,7 @@ pub fn sidebar(
             winui::text_font(&tp, small(), x, base - 0.5, n, ink);
         }
         let name = crate::i18n::t(&r.label);
-        let x = row.left() + 43.0 + in_by;
+        let x = row.left() + 37.0 + in_by;
         let shown = winui::ellipsize(&tp, &font(), name, row.right() - 14.0 - count_w - x);
         winui::text_font(&tp, font(), x, base, &shown, ink);
         if keys && r.selected && winui::keyboard_in_use(ui.ctx()) {
@@ -580,7 +587,7 @@ pub fn sidebar(
         if resp.clicked() {
             let on_arrow = resp
                 .interact_pointer_pos()
-                .is_some_and(|q| winui::mx(q.x) <= row.left() + 20.0);
+                .is_some_and(|q| winui::mx(q.x) <= row.left() + 17.0);
             event = Some(if on_arrow && r.expander.is_some() {
                 TreeEvent::Toggle(k)
             } else {
@@ -694,9 +701,9 @@ fn foot(ui: &Ui, rc: Rect) {
         rc.top(),
         c.tree_frame,
     );
-    let face = Rect::from_center_size(pos2(rc.left() + 28.0, rc.center().y), vec2(32.0, 32.0));
-    crate::help::credit_picture(ui, winui::rect(face), CornerRadius::same(16));
-    let x = rc.left() + 52.0;
+    let face = Rect::from_center_size(pos2(rc.left() + 24.0, rc.center().y), vec2(28.0, 28.0));
+    crate::help::credit_picture(ui, winui::rect(face), CornerRadius::same(14));
+    let x = rc.left() + 45.0;
     let room = rc.right() - 8.0 - x;
     let mid = rc.center().y;
     let memory = memory_in_use(ui.ctx()).map(|b| {
@@ -708,15 +715,15 @@ fn foot(ui: &Ui, rc: Rect) {
     });
     let credit = crate::brand::CREDIT;
     let first = if memory.is_some() {
-        mid - 3.0
+        mid - 2.5
     } else {
-        mid + 4.5
+        mid + 4.0
     };
     let shown = winui::ellipsize(p, &font(), credit, room);
     winui::text_font(p, font(), x, first, &shown, c.text);
     if let Some(m) = &memory {
         let shown = winui::ellipsize(p, &small(), m, room);
-        winui::text_font(p, small(), x, mid + 12.0, &shown, c.muted);
+        winui::text_font(p, small(), x, mid + 10.5, &shown, c.muted);
     }
     let said = memory.map_or(credit.to_owned(), |m| format!("{credit}. {m}"));
     winui::readable(ui, winui::rect(rc), "sidebar-foot", &said);
@@ -778,7 +785,7 @@ fn read_memory() -> Option<u64> {
 }
 
 /// The Options window's sidebar.
-pub const SECTIONS_W: f32 = 176.0;
+pub const SECTIONS_W: f32 = 154.0;
 
 /// The Options window's sections (page, icon, English name) as a sidebar down the window's
 /// leading side, `h` tall: one Tab stop, Up and Down choose. Returns the page chosen.
@@ -805,8 +812,8 @@ pub fn sections(
     let id = |page: usize| egui::Id::unique(("opt-tab", page));
     let mut chosen = None;
     for (k, (n, icon, label)) in all.iter().enumerate() {
-        let top = o.y + 10.0 + 30.0 * k as f32;
-        let row = Rect::from_min_size(pos2(o.x + 8.0, top), vec2(SECTIONS_W - 17.0, 28.0));
+        let top = o.y + 10.0 + 27.0 * k as f32;
+        let row = Rect::from_min_size(pos2(o.x + 8.0, top), vec2(SECTIONS_W - 17.0, 25.0));
         let on_screen = winui::rect(row);
         let on = *n == page;
         let sense = if on {
@@ -847,12 +854,12 @@ pub fn sections(
         } else if resp.hovered() {
             p.rect_filled(on_screen, 6.0, c.selection_inactive.gamma_multiply(0.45));
         }
-        let at = Rect::from_center_size(pos2(row.left() + 18.0, row.center().y), vec2(17.0, 17.0));
-        icon.image_at(true, 17.0 * ui.pixels_per_point())
+        let at = Rect::from_center_size(pos2(row.left() + 16.0, row.center().y), vec2(15.0, 15.0));
+        icon.image_at(true, 15.0 * ui.pixels_per_point())
             .paint_at(ui, winui::rect(at));
-        let shown = winui::ellipsize(&p, &font(), name, row.width() - 42.0);
+        let shown = winui::ellipsize(&p, &font(), name, row.width() - 36.0);
         let base = middle(row.top(), row.height());
-        let drawn = winui::text_font(&p, font(), row.left() + 34.0, base, &shown, c.text);
+        let drawn = winui::text_font(&p, font(), row.left() + 30.0, base, &shown, c.text);
         if shown != name {
             winui::full_on_hover(ui, drawn, ("opt-section", *n), name);
         }
@@ -907,6 +914,21 @@ mod tests {
         first_start(&mut l);
         assert_eq!(l.settings.theme, "aqua");
         assert!(l.columns.is_none());
+    }
+
+    #[test]
+    fn the_first_versions_widths_are_brought_to_this_zoom_and_others_kept() {
+        let mut l = empty();
+        l.settings.theme = ID.into();
+        l.settings.mac_look_given = true;
+        (l.settings.categories_width, l.settings.preview_width) = (208, 250);
+        first_start(&mut l);
+        let now =
+            |l: &crate::store::Loaded| (l.settings.categories_width, l.settings.preview_width);
+        assert_eq!(now(&l), (SIDEBAR_W, INSPECTOR_W));
+        l.settings.categories_width = 300;
+        first_start(&mut l);
+        assert_eq!(now(&l), (300, INSPECTOR_W));
     }
 
     #[test]

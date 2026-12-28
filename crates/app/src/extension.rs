@@ -653,10 +653,18 @@ pub struct SafariSteps;
 
 impl SafariSteps {
     pub fn show(&mut self, ctx: &egui::Context) -> Outcome<()> {
+        let signed = safari_signed();
+        let steps: Vec<&str> = STEPS
+            .into_iter()
+            .enumerate()
+            .filter(|(k, _)| !signed || !UNSIGNED_ONLY.contains(k))
+            .map(|(_, s)| s)
+            .collect();
         // The banner and the steps are taller than planned in a language that wraps them.
         let extra = crate::dialogs::grow_extra(ctx, "safari-banner")
             + crate::dialogs::grow_extra(ctx, "safari-steps");
-        let h = BANNER + 18.0 + STEPS.len() as f32 * STEP + 10.0 + NOTE + 54.0;
+        let note_h = if signed { 0.0 } else { NOTE };
+        let h = BANNER + 18.0 + steps.len() as f32 * STEP + 10.0 + note_h + 54.0;
         window(
             ctx,
             "safari-steps",
@@ -676,15 +684,18 @@ impl SafariSteps {
                     "safari-banner",
                     // i18n: the headline of the window that shows how to turn on the Safari extension
                     crate::i18n::t("Turn on the extension in Safari"),
-                    crate::i18n::t(
-                        "The extension is already in this app. Apple hasn't notarized this build, so Safari needs these steps to allow it.",
-                    ),
+                    crate::i18n::t(if signed {
+                        // i18n: under the headline of the window that shows how to turn on the Safari extension, when Safari needs no more than that
+                        "The extension is already in this app: turn it on once in Safari's settings."
+                    } else {
+                        "The extension is already in this app. Apple hasn't notarized this build, so Safari needs these steps to allow it."
+                    }),
                 );
                 let o = o + egui::vec2(0.0, banner_extra);
                 let (ink, muted) = (winui::TEXT(), winui::MUTED());
                 let mut y = BANNER + 18.0;
                 let mut lines_extra = 0.0;
-                for (k, step) in STEPS.iter().enumerate() {
+                for (k, step) in steps.iter().enumerate() {
                     let step = crate::chrome::keys_in_text(crate::i18n::t(step));
                     winui::text(
                         &p,
@@ -721,19 +732,23 @@ impl SafariSteps {
                     lines_extra += more;
                 }
                 // Safari forgets the unsigned setting when it quits.
-                let note = winui::readable_paragraph(
-                    ui,
-                    &p,
-                    o.x + 22.0,
-                    o.y + y + 14.0,
-                    crate::i18n::t(
-                        "Safari turns \"Allow unsigned extensions\" off each time it quits: do steps 1 to 6 again after restarting it.",
-                    ),
-                    muted,
-                    o.x + W - 18.0,
-                    14.0,
-                    ("safari", "note"),
-                );
+                let note = if signed {
+                    2
+                } else {
+                    winui::readable_paragraph(
+                        ui,
+                        &p,
+                        o.x + 22.0,
+                        o.y + y + 14.0,
+                        crate::i18n::t(
+                            "Safari turns \"Allow unsigned extensions\" off each time it quits: do steps 1 to 6 again after restarting it.",
+                        ),
+                        muted,
+                        o.x + W - 18.0,
+                        14.0,
+                        ("safari", "note"),
+                    )
+                };
                 // NOTE plans two lines for it; a language that wraps it more grows the window.
                 lines_extra += 14.0 * (note.max(2) as f32 - 2.0);
                 crate::dialogs::grow_px(ui.ctx(), "safari-steps", lines_extra);
@@ -758,6 +773,22 @@ impl SafariSteps {
         )
     }
 }
+
+/// Whether this app's Safari extension is signed by a developer Apple knows, as the build wrote
+/// in the app's Info.plist (tools/installer/build-macos.sh): Safari then lists it like any other.
+fn safari_signed() -> bool {
+    static SIGNED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *SIGNED.get_or_init(|| {
+        let plist = std::env::current_exe()
+            .ok()
+            .and_then(|exe| Some(exe.parent()?.parent()?.join("Info.plist")))
+            .and_then(|p| std::fs::read_to_string(p).ok());
+        cfg!(target_os = "macos") && plist.is_some_and(|p| p.contains("SafariExtensionSigned"))
+    })
+}
+
+/// The steps ([`STEPS`]) only an unsigned extension needs: the developer tab and its switch.
+const UNSIGNED_ONLY: std::ops::Range<usize> = 2..6;
 
 /// A step's height when it fits one line, and the note's under them.
 const STEP: f32 = 24.0;
@@ -1574,6 +1605,15 @@ mod tests {
 
     /// Safari's steps: a sentence each, all there, and Safari is named as the native host and
     /// Options name it (the row reads its status by that name).
+    #[test]
+    fn a_signed_app_needs_no_developer_steps() {
+        for (k, step) in STEPS.iter().enumerate() {
+            let developer = ["Advanced", "web developers", "Developer", "unsigned"];
+            let named = developer.iter().any(|w| step.contains(w));
+            assert_eq!(UNSIGNED_ONLY.contains(&k), named, "{step}");
+        }
+    }
+
     #[test]
     fn safari_steps_are_complete() {
         assert_eq!(STEPS.len(), 8);

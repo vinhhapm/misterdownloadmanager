@@ -2323,13 +2323,45 @@ fn system_ui_font() -> Option<egui::FontData> {
     #[cfg(windows)]
     return fonts_folder_font(&font_dir().join("segoeui.ttf"));
     #[cfg(target_os = "macos")]
-    return ["SFNS.ttf", "Helvetica.ttc"]
-        .iter()
-        .find_map(|f| fonts_folder_font(&font_dir().join(f)));
+    return macos_ui_font(400.0);
     #[cfg(target_os = "linux")]
     return fc_font("sans-serif").map(|(_, bytes)| font_data(bytes));
     #[cfg(target_os = "android")]
     return android_font("sans-serif");
+}
+
+/// San Francisco at `weight`, with the shapes and spacing the system gives it at text sizes, like
+/// every Mac app's text not fitted to the pixels. Its optical size: the file's own default (28)
+/// is the tighter one for headlines, and at 19 a line is as wide as AppKit's own at 13 pt (17
+/// with its tracking, which egui doesn't apply).
+#[cfg(target_os = "macos")]
+fn macos_ui_font(weight: f32) -> Option<egui::FontData> {
+    let Some(data) = fonts_folder_font(&font_dir().join("SFNS.ttf")) else {
+        return fonts_folder_font(&font_dir().join("Helvetica.ttc"));
+    };
+    let mut tweak = data.tweak.clone();
+    tweak.coords.push(b"opsz", 19.0);
+    tweak.coords.push(b"wght", weight);
+    tweak.hinting = Some(false);
+    tweak.subpixel_binning = Some(true);
+    Some(data.tweak(tweak))
+}
+
+/// The bold families (window titles, headlines) in San Francisco's semibold, as the system's own
+/// headings are; without it they would be the regular font.
+#[cfg(target_os = "macos")]
+fn macos_bold(defs: &mut egui::FontDefinitions) {
+    let Some(data) = macos_ui_font(600.0) else {
+        return;
+    };
+    defs.font_data
+        .insert("system-bold".into(), std::sync::Arc::new(data));
+    for family in ["tahoma-bold", "arial-bold"] {
+        defs.families
+            .entry(egui::FontFamily::Name(family.into()))
+            .or_default()
+            .insert(0, "system-bold".into());
+    }
 }
 
 /// The script fonts for `code` (every language's with `all`), in fallback order.
@@ -2601,6 +2633,8 @@ pub(crate) fn font_definitions(code: &str, all: bool) -> egui::FontDefinitions {
     // weight for titles, labels and buttons; else they would be the regular font (#2466).
     #[cfg(target_os = "android")]
     android_medium(&mut defs);
+    #[cfg(target_os = "macos")]
+    macos_bold(&mut defs);
     let system_ui = if system_data.is_some() {
         let mut list = vec!["system-ui".to_owned()];
         if let Some(ui) = defs.families.get(&egui::FontFamily::Proportional) {
@@ -2626,7 +2660,7 @@ pub(crate) fn font_definitions(code: &str, all: bool) -> egui::FontDefinitions {
     // A fallback's glyphs sit on the baseline of the family's first font (Japanese next to
     // Latin digits, Georgian in a Tahoma line), not centred in its row.
     let on_baseline = |data: egui::FontData| {
-        let mut tweak = egui::FontTweak::default();
+        let mut tweak = data.tweak.clone();
         tweak.set_baseline_fallback(true);
         std::sync::Arc::new(data.tweak(tweak))
     };

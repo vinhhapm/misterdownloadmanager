@@ -7464,7 +7464,8 @@
 #. in a download's log, after HatchZip (a program's name) extracted in place: the entries left out (links, unsafe names) were not deleted, they are still in {folder}
 	The entries left out are still in {folder}	The entries left out are still in {folder}
 #. text in extension.rs
-	The extension is already in this app. Apple hasn't notarized this build, so Safari needs these steps to allow it.	The extension is already in this app. Apple hasn't notarized this build, so Safari needs these steps to allow it.
+#. under the headline of the window that shows how to turn on the Safari extension, when Safari needs no more than that
+	The extension is already in this app: turn it on once in Safari's settings.	The extension is already in this app: turn it on once in Safari's settings.
 #. message or event log entry in the main window
 #. Send to device: why it was not sent: the file arrived damaged (its checksum differs)
 	the file arrived damaged. Send it again.	the file arrived damaged. Send it again.

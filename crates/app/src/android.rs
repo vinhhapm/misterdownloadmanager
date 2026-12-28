@@ -1215,7 +1215,7 @@ pub fn run(
         crate::APP_ID,
         options,
         Box::new(move |cc| {
-            crate::scale::start(&cc.egui_ctx, z);
+            crate::scale::start(&cc.egui_ctx, z, "");
             let _ = window.set(cc.egui_ctx.clone());
             crate::clipboard::wake(&cc.egui_ctx);
             let _ = CONTEXT.set(cc.egui_ctx.clone());

@@ -1780,7 +1780,8 @@ impl OptionsDialog {
             && !s.show_hide_hotkey.is_empty();
         let (clear_x, clear_w) =
             winui::buttons_to_right(&p, 392.0, 0.0, &[("Clear", 56.0)], 110.0)[0];
-        let box_w = 126.0;
+        // Narrower in the Mac look, whose font is wider than Tahoma: the label fits beside it.
+        let box_w = if crate::mac::on() { 104.0 } else { 126.0 };
         let box_x = clear_x - 6.0 - box_w;
         // i18n: Options → General: label for the global keyboard shortcut that shows or hides MDM's main window (#558)
         let base_hk_label = crate::i18n::t("Shortcut to show or hide window:");
@@ -2061,12 +2062,13 @@ impl OptionsDialog {
         // it (a fixed 103 px button at 289 ran 24 px over the end of the caption).
         let menu_at = fit_right("Edit...");
         let label = crate::i18n::t("Customize MDM menu items in context menu of browsers");
-        let (rect, cut) = winui::text_right(
+        let (rect, cut) = winui::text_right_within(
             &p,
             o.x + menu_at.0 - 6.0,
             o.y + 428.0,
             label,
             LIGHT_DISABLED(),
+            o.x + 12.0,
         );
         if cut {
             winui::full_on_hover(ui, rect, ("general-right", 419), label);
@@ -2077,12 +2079,13 @@ impl OptionsDialog {
         // The download button over videos in the browsers (our own panel, Sub::Panels).
         let label = crate::i18n::t("Customize MDM Download panels in browsers");
         let panels_at = fit_right("Edit...");
-        let (rect, cut) = winui::text_right(
+        let (rect, cut) = winui::text_right_within(
             &p,
             o.x + panels_at.0 - 6.0,
             o.y + 457.0,
             label,
             LIGHT_TEXT(),
+            o.x + 12.0,
         );
         if cut {
             winui::full_on_hover(ui, rect, ("general-right", 452), label);
@@ -8481,7 +8484,13 @@ fn header(
     rule_x1: f32,
 ) {
     let p = ui.painter().clone();
-    icon.image(true).paint_at(ui, r(o, 21.0, 54.0, 32.0, 32.0));
+    // The Mac look's stands clear of the rule, and of General's first check box under it.
+    let at = if crate::mac::on() {
+        r(o, 23.0, 46.0, 28.0, 28.0)
+    } else {
+        r(o, 21.0, 54.0, 32.0, 32.0)
+    };
+    icon.image(true).paint_at(ui, at);
     let font = if bold {
         winui::tahoma_bold()
     } else {

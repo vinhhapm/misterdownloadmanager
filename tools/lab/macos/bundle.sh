@@ -22,8 +22,8 @@ done
 set_dir="$(mktemp -d)/AppIcon.iconset"
 mkdir -p "$set_dir"
 for s in 16 32 128 256 512; do
-  sips -z "$s" "$s" "$root/art/Mister Download Manager.png" --out "$set_dir/icon_${s}x${s}.png" >/dev/null
-  sips -z $((s * 2)) $((s * 2)) "$root/art/Mister Download Manager.png" --out "$set_dir/icon_${s}x${s}@2x.png" >/dev/null
+  sips -z "$s" "$s" "$root/art/Vinh Download.png" --out "$set_dir/icon_${s}x${s}.png" >/dev/null
+  sips -z $((s * 2)) $((s * 2)) "$root/art/Vinh Download.png" --out "$set_dir/icon_${s}x${s}@2x.png" >/dev/null
 done
 iconutil -c icns "$set_dir" -o "$app/Contents/Resources/AppIcon.icns"
 cat >"$app/Contents/Info.plist" <<EOF
@@ -33,7 +33,7 @@ cat >"$app/Contents/Info.plist" <<EOF
 <dict>
   <key>CFBundleName</key><string>Vinh Download</string>
   <key>CFBundleDisplayName</key><string>Vinh Download</string>
-  <key>CFBundleIdentifier</key><string>io.github.anefzaoui.misterdownloadmanager</string>
+  <key>CFBundleIdentifier</key><string>io.github.vinhhapm.vinhdownload</string>
   <key>CFBundleVersion</key><string>$version_apple</string>
   <key>CFBundleShortVersionString</key><string>$version_base</string>
   <key>CFBundlePackageType</key><string>APPL</string>

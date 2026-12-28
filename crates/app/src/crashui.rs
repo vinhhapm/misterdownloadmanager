@@ -180,8 +180,9 @@ pub fn monitor_main(m: MonitorArgs) -> eframe::Result {
     #[cfg(target_os = "macos")]
     crate::unix::macos_remember_front(m.parent);
     let shown = crate::renderer::run("misterdownloadmanager-crash", &plan, options, move |cc| {
-        crate::scale::start(&cc.egui_ctx, zoom);
-        crate::theme::select(&crate::theme::startup_id(&settings.theme), &cc.egui_ctx);
+        let theme = crate::theme::startup_id(&settings.theme);
+        crate::scale::start(&cc.egui_ctx, zoom, &theme);
+        crate::theme::select(&theme, &cc.egui_ctx);
         crate::theme::apply(&cc.egui_ctx);
         crate::theme::language_fonts(&cc.egui_ctx);
         #[cfg(target_os = "linux")]

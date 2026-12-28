@@ -60,9 +60,26 @@ pub fn startup(setting: u16) -> f32 {
 
 /// Draw at `zoom` from the first frame, measured at it too: set before that frame's input is
 /// taken ([`set`] applies at the next frame, whose window rects are still measured at the old
-/// zoom).
-pub fn start(ctx: &egui::Context, zoom: f32) {
-    ctx.options_mut(|o| o.zoom_factor = zoom * device());
+/// zoom). `theme`: the one the start draws with, which isn't chosen yet.
+pub fn start(ctx: &egui::Context, zoom: f32, theme: &str) {
+    let part = if cfg!(target_os = "android") {
+        device()
+    } else {
+        theme_part(theme == crate::mac::ID)
+    };
+    ctx.options_mut(|o| o.zoom_factor = zoom * part);
+}
+
+/// What a theme adds to every window's zoom: the Mac look's brings the dialogs' 11 px text to
+/// the Mac's own 13 pt.
+fn theme_part(mac: bool) -> f32 {
+    if mac { crate::mac::ZOOM } else { 1.0 }
+}
+
+/// The theme changed from one with another part in the zoom ([`device`], `before` it): every
+/// window follows, at the same interface size.
+pub fn follow_theme(ctx: &egui::Context, before: f32) {
+    ctx.set_zoom_factor(ctx.zoom_factor() / before * device());
 }
 
 /// Draw every window at `percent` from the next frame on.
@@ -72,7 +89,8 @@ pub fn set(ctx: &egui::Context, percent: u16) {
 
 /// What the display puts in the window's zoom under the interface size: on Android its own
 /// density where winit's scale differs, and the user's font scale (android.rs
-/// `follow_display`); 1 elsewhere. The interface size is the zoom divided by it.
+/// `follow_display`); elsewhere the theme's ([`theme_part`]). The interface size is the zoom
+/// divided by it.
 pub fn device() -> f32 {
     #[cfg(target_os = "android")]
     {
@@ -80,7 +98,7 @@ pub fn device() -> f32 {
     }
     #[cfg(not(target_os = "android"))]
     {
-        1.0
+        theme_part(crate::mac::on())
     }
 }
 

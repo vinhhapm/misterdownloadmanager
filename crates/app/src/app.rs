@@ -2669,6 +2669,8 @@ pub struct App {
     /// The zoom (View → Interface size, #262) the windows were last drawn at: a change is saved,
     /// and the windows that don't follow by themselves are made to (`follow_zoom`).
     zoom: f32,
+    /// What the theme has in it (`scale::device`).
+    theme_zoom: f32,
     /// The main window was brought inside the screen after the start (scale::fit_window).
     fitted: bool,
     /// The work area the main window was last seen on, in points (`follow_screen`): a
@@ -3450,7 +3452,8 @@ impl App {
         crate::theme::select(&crate::theme::startup_id(&loaded.settings.theme), ctx);
         crate::theme::apply(ctx);
         // The zoom lib.rs started at (View → Interface size, #262).
-        let zoom = crate::scale::startup(loaded.settings.interface_size);
+        let theme_zoom = crate::scale::device();
+        let zoom = crate::scale::startup(loaded.settings.interface_size) * theme_zoom;
         let mut settings = loaded.settings;
         if settings.limiter_on_startup {
             settings.speed_limit_on = true;
@@ -3529,6 +3532,7 @@ impl App {
             start,
         );
         app.zoom = zoom;
+        app.theme_zoom = theme_zoom;
         // A list brought back after an older MDM couldn't read it (#3043) is saved at once: the
         // next start finds it as this version left it. (Read before the log opened: said here.)
         if store::restored_at_load() {
@@ -3968,6 +3972,7 @@ impl App {
             rss_saver: store::Saver::writing("rss saver", crate::rss::write),
             theme_checked: None,
             zoom: 1.0,
+            theme_zoom: 1.0,
             fitted: false,
             screen_work: None,
             #[cfg(target_os = "linux")]
@@ -17135,7 +17140,7 @@ impl App {
     /// View → Interface size (#262): every window larger, as a browser zooms (Ctrl + / Ctrl − /
     /// Ctrl 0 too). The size shown is the zoom drawn now, a test run's MDM_ZOOM too.
     fn interface_size_menu(&self) -> MenuEntry<Cmd> {
-        let now = crate::scale::of_zoom(self.zoom);
+        let now = crate::scale::of_zoom(self.zoom / crate::scale::device());
         let items = crate::scale::STEPS
             .into_iter()
             .map(|p| {
@@ -20510,6 +20515,13 @@ impl App {
     /// measures the window at the old size in the frame a new one applies. False in that frame.
     fn follow_zoom(&mut self, ctx: &egui::Context) -> bool {
         const MIN: egui::Vec2 = egui::vec2(600.0, 300.0);
+        // Another theme, drawn at another zoom: from the next frame on.
+        let theme_zoom = crate::scale::device();
+        if theme_zoom != self.theme_zoom {
+            crate::scale::follow_theme(ctx, self.theme_zoom);
+            self.theme_zoom = theme_zoom;
+            return false;
+        }
         crate::scale::keys(ctx);
         let zoom = ctx.zoom_factor();
         let settled = zoom == self.zoom;

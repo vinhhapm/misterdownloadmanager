@@ -16,18 +16,23 @@ caption = "system"
 focus = "ring"
 
 [sizes]
-radius = 6
-"radius.button" = 6
-"radius.part" = 5
-"radius.check" = 4
+radius = 5
+"radius.button" = 5
+"radius.part" = 4
+"radius.check" = 3
 "radius.flyout" = 10
 "radius.menu-item" = 5
-"radius.egui" = 6
-"radius.popup" = 8
+"radius.egui" = 5
+"radius.popup" = 7
 border = 1
 "focus-line" = 2
-"list.row" = 44
-"list.header" = 28
+"font.ui" = 11
+"font.body" = 11
+"font.ui.bold" = 12
+"font.dialog.bold" = 13
+"font.title" = 15
+"list.row" = 38
+"list.header" = 24
 
 [seeds.light]
 background = "#ffffff"

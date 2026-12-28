@@ -38,21 +38,24 @@ fi
 pwsh -NoProfile -File "$root/tools/extension/pack.ps1"
 sign="${MDM_MACOS_IDENTITY:--}"
 # A real identity also gets the hardened runtime (notarization needs it).
-sign_opts=()
-[ "$sign" = "-" ] || sign_opts=(--options runtime --timestamp)
+sign_opts=() signed_key=""
+if [ "$sign" != "-" ]; then
+  sign_opts=(--options runtime --timestamp)
+  signed_key="  <key>SafariExtensionSigned</key><true/>"
+fi
 
 mkdir -p "$dist"
 stage="$dist/stage-macos"
 rm -rf "$stage"
 mkdir -p "$stage"
 
-# The icon: every size macOS asks for, from the 1254 px artwork.
+# The icon: every size macOS asks for, from the 1024 px artwork.
 set_dir="$stage/AppIcon.iconset"
 mkdir -p "$set_dir"
 for s in 16 32 128 256 512; do
-  sips -z "$s" "$s" "$root/art/Mister Download Manager.png" --out "$set_dir/icon_${s}x${s}.png" >/dev/null
+  sips -z "$s" "$s" "$root/art/Vinh Download.png" --out "$set_dir/icon_${s}x${s}.png" >/dev/null
   d=$((s * 2))
-  sips -z "$d" "$d" "$root/art/Mister Download Manager.png" --out "$set_dir/icon_${s}x${s}@2x.png" >/dev/null
+  sips -z "$d" "$d" "$root/art/Vinh Download.png" --out "$set_dir/icon_${s}x${s}@2x.png" >/dev/null
 done
 iconutil -c icns "$set_dir" -o "$stage/AppIcon.icns"
 
@@ -90,7 +93,7 @@ for pair in "${targets[@]}"; do
 <dict>
   <key>CFBundleName</key><string>Vinh Download</string>
   <key>CFBundleDisplayName</key><string>Vinh Download</string>
-  <key>CFBundleIdentifier</key><string>io.github.anefzaoui.misterdownloadmanager</string>
+  <key>CFBundleIdentifier</key><string>io.github.vinhhapm.vinhdownload</string>
   <key>CFBundleVersion</key><string>$version_apple</string>
   <key>CFBundleShortVersionString</key><string>$version_base</string>
   <key>CFBundlePackageType</key><string>APPL</string>
@@ -98,6 +101,9 @@ for pair in "${targets[@]}"; do
   <key>CFBundleIconFile</key><string>AppIcon</string>
   <key>LSMinimumSystemVersion</key><string>11.0</string>
   <key>NSHighResolutionCapable</key><true/>
+  <!-- Written by the build: signed with a real identity, so Safari lists the extension without
+       "Allow unsigned extensions" (crates/app/src/extension.rs shows the shorter steps). -->
+$signed_key
   <!-- macOS asks once before MDM reaches the local network (Local Network privacy, macOS 15 and
        later; #2735): this reason is shown in that question instead of macOS's generic text.
        What reaches it: downloads from addresses on the network, Torrent settings' "Find peers
