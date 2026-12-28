@@ -319,6 +319,8 @@ pub struct ListState {
     /// Status keeps its default width, fitted to the list's font and the interface language on
     /// every frame ([`status_width`]), until someone resizes it.
     status_fits: bool,
+    /// The Mac look: File Name takes the room the other columns leave, until someone resizes it.
+    name_fits: bool,
 }
 
 impl Default for ListState {
@@ -344,6 +346,7 @@ impl Default for ListState {
             menu_open: false,
             typed_at: 0.0,
             status_fits: true,
+            name_fits: false,
         }
     }
 }
@@ -368,6 +371,9 @@ pub struct Layout {
     /// Seeds', kept beside the lists for the same reason (#2738).
     #[serde(default)]
     pub seeds: Option<NumberColumn>,
+    /// The Mac look: File Name takes the room left ([`ListState::mac_columns`]).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub name_fits: bool,
 }
 
 /// No. (or Seeds) in a saved [`Layout`].
@@ -416,7 +422,27 @@ impl ListState {
         self.widths = fresh.widths;
         self.visible = fresh.visible;
         self.status_fits = fresh.status_fits;
+        self.name_fits = false;
         self.hscroll = 0.0;
+        if crate::mac::on() {
+            self.mac_columns();
+        }
+    }
+
+    /// The columns the Mac look is made for: File Name in the room left, Size, Transfer rate and
+    /// Time left. The others are a right-click on the header away, as in every look.
+    pub fn mac_columns(&mut self) {
+        const SHOWN: [usize; 4] = [0, 2, RATE, 4];
+        self.order = SHOWN
+            .into_iter()
+            .chain(DEFAULT_ORDER.into_iter().filter(|c| !SHOWN.contains(c)))
+            .collect();
+        self.visible = std::array::from_fn(|c| SHOWN.contains(&c));
+        self.widths[0] = 260.0;
+        self.widths[2] = 84.0;
+        self.widths[RATE] = 96.0;
+        self.widths[4] = 88.0;
+        self.name_fits = true;
     }
 
     pub fn layout(&self) -> Layout {
@@ -435,6 +461,7 @@ impl ListState {
             status_fits: Some(self.status_fits),
             number: Some(beside(NUMBER)),
             seeds: Some(beside(SEEDS)),
+            name_fits: self.name_fits,
         }
     }
 
@@ -443,6 +470,7 @@ impl ListState {
     /// after Transfer rate, in this order: Upload speed, Peers, Share ratio. A layout that
     /// doesn't name every column exactly once is ignored.
     pub fn apply(&mut self, mut l: Layout) {
+        let name_fits = l.name_fits;
         if !l.order.contains(&SOURCE) {
             l.order.insert(0, SOURCE);
         }
@@ -543,6 +571,7 @@ impl ListState {
         // Status at IDM's 65 px, as every list was saved before it widened (#736), was never
         // made wider or narrower: the new default, fitted to the font when the list is drawn. A
         // width someone chose stays.
+        self.name_fits = name_fits;
         self.status_fits = l
             .status_fits
             .unwrap_or(self.widths[STATUS] == OLD_STATUS_WIDTH);
@@ -828,6 +857,8 @@ pub fn show(
             .pointer_interact_pos()
             .is_some_and(|p| screen(outer).contains(p));
     }
+    // The Mac look (mac.rs): tall rows, a large icon, rounded selection, no frame or grid.
+    let mac = crate::mac::on();
     let p = ui.painter_at(screen(outer));
     let (l, t, r, b) = (
         outer.left(),
@@ -835,10 +866,14 @@ pub fn show(
         outer.right() - 1.0,
         outer.bottom() - 1.0,
     );
-    winui::solid(&p, screen(outer), FRAME());
+    winui::solid(&p, screen(outer), if mac { BG() } else { FRAME() });
     fill(&p, l + 1.0, t + 1.0, r - 1.0, b - 1.0, BG());
     let (cl, ct, cr, cb) = (l + 2.0, t + 2.0, r - 2.0, b - 2.0);
-    let font = winui::tahoma();
+    let font = if mac {
+        crate::mac::font()
+    } else {
+        winui::tahoma()
+    };
     // Status at its default width follows the font and the language (#736): a few words to
     // measure, kept by egui from frame to frame.
     if st.status_fits {
@@ -860,8 +895,18 @@ pub fn show(
 
     // Scroll bars (notes/ui-spec/scrollbars.md), decided like Win32: each one shows when the
     // content overflows the room the other one leaves.
-    let content_w: f32 = st.shown().iter().map(|c| st.widths[*c]).sum();
     let (client_w, client_h) = (cr - cl + 1.0, cb - ct + 1.0);
+    // The Mac look's File Name takes the room the other columns leave, until it is resized.
+    if mac && st.name_fits {
+        let others: f32 = st
+            .shown()
+            .iter()
+            .filter(|c| **c != 0)
+            .map(|c| st.widths[*c])
+            .sum();
+        st.widths[0] = (client_w - others).floor().max(190.0);
+    }
+    let content_w: f32 = st.shown().iter().map(|c| st.widths[*c]).sum();
     let rows_h = rows.len() as f32 * row_h();
     let menu_key = keyboard(ui, st, rows, focus, client_h, &mut out);
     let (mut need_v, mut need_h) = (false, false);
@@ -910,6 +955,7 @@ pub fn show(
     );
     if let Some(col) = borders.changed() {
         st.status_fits &= col != STATUS;
+        st.name_fits &= col != 0;
     }
     if borders.fitted.is_some() {
         st.drag = None;
@@ -1049,7 +1095,7 @@ pub fn show(
         let filtered = st.filters[*c].is_some();
         let open = st.filter_open.is_some_and(|(fc, _)| fc == *c);
         let roomy = x1 - x0 >= 44.0;
-        if sortable(*c) && (roomy || filtered || hovered || open) {
+        if sortable(*c) && ((roomy && !mac) || filtered || hovered || open) {
             let fr = funnel_rect(st, *c, *x0, *x1, ct);
             let color = if filtered {
                 FILTER_ON()
@@ -1087,10 +1133,10 @@ pub fn show(
         text_font(
             &clip,
             font.clone(),
-            x0 + 6.0,
-            ct + columns::TITLE_BASELINE,
+            x0 + if mac && *c == 0 { 16.0 } else { 6.0 },
+            ct + columns::TITLE_BASELINE + if mac { 2.0 } else { 0.0 },
             &label,
-            TEXT(),
+            if mac { MUTED() } else { TEXT() },
         );
     }
 
@@ -1281,10 +1327,32 @@ pub fn show(
                 winui::expose_progress(&rows_ui, bar_rc, bar, frac);
             }
             let sel = picked && st.focused;
+            // How far the classic row's parts move down to stand in the middle of a tall one.
+            let dy = if mac {
+                ((row_h() - 17.0) / 2.0).floor()
+            } else {
+                0.0
+            };
             // The focused row's dotted outline only once the keyboard is in use, as every
             // control's focus (winui::keyboard_in_use).
             let has_focus = focus == Some(idx) && st.focused && keys_in_use;
-            if sel || has_focus {
+            if mac && (picked || has_focus) {
+                let rc = screen(Rect::from_min_max(
+                    pos2(cl + 5.0, top + 1.0),
+                    pos2(rr - 5.0, top + row_h() - 1.0),
+                ));
+                if picked {
+                    let fill = if sel {
+                        SELECTED()
+                    } else {
+                        winui::SELECTED_INACTIVE()
+                    };
+                    bp.rect_filled(rc, 8.0, fill);
+                }
+                if has_focus {
+                    winui::focus_ring_round(&bp, rc, 8.0);
+                }
+            } else if sel || has_focus {
                 // The row above its grid line; the focused row has a dotted outline (every other
                 // pixel), in the fill's inverse on a selected row. Both modes alike.
                 let (right, bottom) = (last_right - 1.0, top + row_h() - 2.0);
@@ -1314,7 +1382,16 @@ pub fn show(
             }
             for (c, x0, x1) in &cols {
                 // The file-type icon sits in the File Name column, wherever it is.
-                let tx = if *c == 0 {
+                let tx = if mac && *c == 0 {
+                    let at = Rect::from_min_size(
+                        pos2(x0 + 14.0, top + ((row_h() - 28.0) / 2.0).floor()),
+                        egui::vec2(28.0, 28.0),
+                    );
+                    let cell = Rect::from_min_max(pos2(*x0, top), pos2(*x1, top + row_h()));
+                    let clip = bp.with_clip_rect(screen(cell.intersect(body)));
+                    ShellIcons::paint_rect(ui, &clip, &row.icon, screen(at));
+                    x0 + 50.0
+                } else if *c == 0 {
                     icons.paint_in(ui, &bp, row.icon.clone(), pos2(x0 + 4.0, top));
                     x0 + 22.0
                 } else if *c == STATUS {
@@ -1335,19 +1412,31 @@ pub fn show(
                             ui,
                             &clip,
                             crate::icons::private_mark(ink),
-                            screen(Rect::from_min_size(pos2(x, top), egui::vec2(16.0, 16.0))),
+                            screen(Rect::from_min_size(
+                                pos2(x, top + dy),
+                                egui::vec2(16.0, 16.0),
+                            )),
                         );
                         x += 18.0;
                     }
                     // Its status icon before the text (#2008), in every theme; a warning's
                     // mark where it completed with one (#2064).
                     if row.warned {
-                        winui::status_mark(ui, &clip, crate::icons::Mark::Warn, pos2(x, top), sel);
+                        winui::status_mark(
+                            ui,
+                            &clip,
+                            crate::icons::Mark::Warn,
+                            pos2(x, top + dy),
+                            sel,
+                        );
                     } else if row.busy {
-                        let at = screen(Rect::from_min_size(pos2(x, top), egui::vec2(16.0, 16.0)));
+                        let at = screen(Rect::from_min_size(
+                            pos2(x, top + dy),
+                            egui::vec2(16.0, 16.0),
+                        ));
                         crate::torrentdlg::spinner_on(&clip, at.center(), 5.0, sel);
                     } else {
-                        winui::status_icon(ui, &clip, row.status_icon, pos2(x, top), sel);
+                        winui::status_icon(ui, &clip, row.status_icon, pos2(x, top + dy), sel);
                     }
                     x + 18.0
                 } else {
@@ -1356,7 +1445,7 @@ pub fn show(
                 if *c == 1
                     && let Some((mark, _)) = &row.queue
                 {
-                    icons.paint_in(ui, &bp, IconKey::Queue(*mark), pos2(x0 + 2.0, top));
+                    icons.paint_in(ui, &bp, IconKey::Queue(*mark), pos2(x0 + 2.0, top + dy));
                 }
                 let cell = Rect::from_min_max(pos2(*x0, top), pos2(*x1 - 1.0, top + row_h()));
                 if *c == SOURCE {
@@ -1364,7 +1453,7 @@ pub fn show(
                         &bp.with_clip_rect(screen(cell.intersect(body))),
                         &font,
                         (*x0, *x1),
-                        top,
+                        top + dy,
                         &row.cells[*c],
                     );
                     let hovered = resp
@@ -1431,17 +1520,23 @@ pub fn show(
                     MUTED()
                 } else if failed {
                     winui::ERROR()
+                } else if mac && *c != 0 {
+                    MUTED()
                 } else {
                     TEXT()
                 };
-                text_font(&clip, font.clone(), tx, top + 12.0, &s, ink);
+                // The Mac look's name with a line under it: how far it is, or how it stands
+                // where no Status column says so.
+                let under = mac && *c == 0 && mac_under(&clip, row, (tx, x1 - 10.0), top, sel, st);
+                let up = if under { 8.0 } else { 0.0 };
+                text_font(&clip, font.clone(), tx, top + dy + 12.0 - up, &s, ink);
             }
         }
         // The grid line is the item's own last row (top + 16), so icons are not clipped; in
         // both modes (dark changes only colours).
         let gy = top + row_h() - 1.0;
         // An empty list has no grid (the empty state stands alone).
-        if !rows.is_empty() {
+        if !rows.is_empty() && !mac {
             fill(&bp, cl, gy, rr, gy, GRID_H());
         }
     }
@@ -1462,7 +1557,7 @@ pub fn show(
         resp.clone().on_hover_text_at_pointer(full);
     }
     filter_box(ui, st);
-    for (_, _, x1) in cols.iter().filter(|_| !rows.is_empty()) {
+    for (_, _, x1) in cols.iter().filter(|_| !rows.is_empty() && !mac) {
         // On the column's last pixel, under its header's divider: one straight line from the
         // header down (#924: it sat a pixel to the right, on the next column's first).
         fill(&bp, *x1, body_top, *x1, rb, GRID_V_RIGHT());
@@ -1546,7 +1641,7 @@ pub fn show(
 
     // ---- row hit testing -------------------------------------------------------------------
     let row_at = |pos: Pos2| -> Option<usize> {
-        if !body.contains(pos) || pos.x > last_right {
+        if !body.contains(pos) || (pos.x > last_right && !mac) {
             return None;
         }
         let idx = ((pos.y - body_top + shown_scroll) / row_h()).floor() as usize;
@@ -1684,6 +1779,52 @@ pub fn show(
     out
 }
 
+/// The Mac look's second line of a row, under its name from `x0` to `x1`: a thin bar of how far
+/// it is, or its status where the list has no Status column. False when there is neither.
+fn mac_under(
+    p: &egui::Painter,
+    row: &Row,
+    (x0, x1): (f32, f32),
+    top: f32,
+    sel: bool,
+    st: &ListState,
+) -> bool {
+    let c = crate::theme::colors();
+    let y = top + row_h() / 2.0;
+    if let Some(f) = row.progress {
+        let (track, bar) = if sel {
+            (c.selection_text.gamma_multiply(0.35), c.selection_text)
+        } else if row.status_group == "Downloading" {
+            (c.progress_track, c.progress_bar)
+        } else {
+            (c.progress_track, c.muted)
+        };
+        let rc = Rect::from_min_max(pos2(x0, y + 7.0), pos2(x1.max(x0 + 8.0), y + 11.0));
+        p.rect_filled(winui::rect(rc), 2.0, track);
+        let w = (rc.width() * f.clamp(0.0, 1.0) as f32).max(4.0);
+        let done = Rect::from_min_size(rc.min, egui::vec2(w, 4.0));
+        p.rect_filled(winui::rect(done), 2.0, bar);
+        return true;
+    }
+    if st.visible[STATUS] {
+        return false;
+    }
+    let said = row.status_whole.as_ref().unwrap_or(&row.cells[STATUS]);
+    if said.is_empty() {
+        return false;
+    }
+    let small = crate::mac::small();
+    let (text, ink) = match () {
+        () if row.missing => (crate::i18n::t("File is missing"), c.muted),
+        () if row.status_group == "Error" => (said.as_str(), c.error),
+        () => (said.as_str(), c.muted),
+    };
+    let ink = if sel { c.selection_text } else { ink };
+    let shown = winui::ellipsize(p, &small, text, x1 - x0);
+    text_font(p, small, x0, y + 13.0, &shown, ink);
+    true
+}
+
 /// A cell's text as drawn in column `col`: data keeps its own direction in the interface's — a
 /// file name or a description as a first-strong isolate (an Arabic name reads right to left in
 /// an English window, a Latin one left to right in an Arabic window), a date left to right. The
@@ -1702,7 +1843,11 @@ fn fit_width(p: &egui::Painter, font: &egui::FontId, col: usize, rows: &dyn Rows
             .fold(measure(crate::i18n::tc("column", TITLES[col])), f32::max);
         return (6.0 + widest + 8.0).ceil().max(MIN_WIDTH);
     }
-    let lead = if col == 0 { 22.0 } else { 6.0 };
+    let lead = match col {
+        0 if crate::mac::on() => 62.0,
+        0 => 22.0,
+        _ => 6.0,
+    };
     let cells = (0..rows.len())
         .map(|i| lead + measure(&cell_text(col, crate::i18n::t(&rows.cell(i, col)))) + 8.0)
         .fold(0.0, f32::max);
@@ -2358,6 +2503,7 @@ mod tests {
             visible: vec![true; SAVE_TO],
             sort: None,
             status_fits: None,
+            name_fits: false,
             number: None,
             seeds: None,
         });
@@ -2381,6 +2527,7 @@ mod tests {
             visible: vec![true; AVG_SPEED],
             sort: Some((DURATION, true)),
             status_fits: None,
+            name_fits: false,
             number: None,
             seeds: None,
         });
@@ -2413,6 +2560,7 @@ mod tests {
             visible: vis,
             sort: Some((2, false)),
             status_fits: Some(false),
+            name_fits: false,
             number: None,
             seeds: None,
         });
@@ -2452,6 +2600,7 @@ mod tests {
             visible: vec![true; 8],
             sort: Some((2, false)),
             status_fits: None,
+            name_fits: false,
             number: None,
             seeds: None,
         };
@@ -2491,6 +2640,7 @@ mod tests {
             visible: vec![true; COLS],
             sort: None,
             status_fits: None,
+            name_fits: false,
             number: None,
             seeds: None,
         };
@@ -2511,12 +2661,14 @@ mod tests {
         let mut st = ListState::default();
         st.apply(Layout {
             status_fits: Some(false),
+            name_fits: false,
             ..saved(65.0)
         });
         assert_eq!(st.widths[STATUS], 65.0, "chosen, if at IDM's width");
         let mut st = ListState::default();
         st.apply(Layout {
             status_fits: Some(true),
+            name_fits: false,
             ..saved(163.0)
         });
         assert!(st.status_fits);
@@ -2566,6 +2718,7 @@ mod tests {
             visible: vec![true; 10],
             sort: None,
             status_fits: None,
+            name_fits: false,
             number: None,
             seeds: None,
         };
@@ -2589,6 +2742,7 @@ mod tests {
             visible: vec![true; 12],
             sort: None,
             status_fits: None,
+            name_fits: false,
             number: None,
             seeds: None,
         };
@@ -2610,6 +2764,7 @@ mod tests {
             visible: vec![true; 12],
             sort: Some((PEERS, true)),
             status_fits: None,
+            name_fits: false,
             number: None,
             seeds: None,
         };
@@ -2903,6 +3058,7 @@ mod tests {
             visible,
             sort: Some((2, false)),
             status_fits: Some(true),
+            name_fits: false,
             number: None,
             seeds: None,
         }

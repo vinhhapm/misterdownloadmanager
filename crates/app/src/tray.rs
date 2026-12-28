@@ -716,6 +716,13 @@ impl Native {
         // muda 0.22 (tray-icon 0.27) takes the handler shared (an Arc) and gives the one it
         // replaces back: none to chain to, this is the app's only menu handler.
         MenuEvent::set_event_handler(Some(Arc::new(move |e: MenuEvent| {
+            // The menu bar's own (macmenu.rs), read at the next frame.
+            #[cfg(target_os = "macos")]
+            if crate::macmenu::take(&e.id) {
+                crate::crash::asked();
+                menu_ctx.request_repaint();
+                return;
+            }
             let cmd = items
                 .iter()
                 .find(|(id, _): &&(MenuId, TrayCmd)| *id == e.id)

@@ -357,8 +357,9 @@ pub fn paint(ui: &Ui, painter: &Painter, kind: Kind, rc: Rect) {
     let rc = rc.round_to_pixels(ppp);
     let px = (rc.width() * ppp).round().clamp(1.0, 512.0) as u32;
     let what = What::of(kind);
-    // A theme with an icon set draws its own for the type's kind (#45); the system's otherwise.
-    if crate::theme::current().icon_set.is_some() {
+    // A theme with an icon set draws its own for the type's kind (#45); the system's otherwise,
+    // and in the Mac look, whose files look as they do in Finder.
+    if crate::theme::current().icon_set.is_some() && !crate::mac::on() {
         let ext = match &what {
             What::File(Some(e)) => Some(e.as_str()),
             _ => None,

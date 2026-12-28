@@ -207,6 +207,15 @@ pub fn menus(p: &egui::Painter) -> Vec<(&'static str, f32, f32, f32)> {
         .collect()
 }
 
+/// The menus' titles in the interface language, for the system's menu bar (macmenu.rs).
+#[cfg(target_os = "macos")]
+pub fn menu_titles() -> Vec<String> {
+    MENUS
+        .iter()
+        .map(|(l, ..)| plain(crate::i18n::tc("menubar", l)).0)
+        .collect()
+}
+
 /// Paint the menu bar; returns what happened to its titles this frame, for [`menubar_next`]: a
 /// title clicked (or opened and shut by a screen reader), or the pointer over one (which only
 /// moves to it from another open menu).

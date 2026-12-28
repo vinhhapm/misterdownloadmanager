@@ -2710,6 +2710,9 @@ pub struct App {
     popup_serial: u64,
     /// The column layout last seen, to notice changes that need saving.
     last_layout: Option<list::Layout>,
+    /// The menus in the system's menu bar (macmenu.rs).
+    #[cfg(target_os = "macos")]
+    mac_menu: crate::macmenu::MacMenu<Cmd>,
     /// Main download queue (0), synchronization queue (1).
     queues: Vec<Queue>,
     /// Failure time and count per download, for queue retries.
@@ -3986,6 +3989,8 @@ impl App {
             popup: None,
             popup_serial: 0,
             last_layout: None,
+            #[cfg(target_os = "macos")]
+            mac_menu: Default::default(),
             queues,
             failures: HashMap::new(),
             site_waits: Default::default(),
@@ -4158,9 +4163,22 @@ impl App {
     /// how fast in all (beyond IDM, which has no status bar).
     fn status_strip(&self, ui: &Ui, o: Pos2, w: f32, h: f32, shown: usize) {
         let p = ui.painter();
-        let top = o.y + h - STRIP_H;
+        let mac = crate::mac::on();
+        let top = o.y + h - if mac { crate::mac::STRIP_H } else { STRIP_H };
         // Centred in the band it reads as: the strip and the 5 px gap above it, under the panes.
-        let baseline = winui::baseline_in(top - 5.0, STRIP_H + 5.0);
+        let baseline = if mac {
+            winui::fill_l(
+                p,
+                o.x,
+                top,
+                o.x + w - 1.0,
+                top,
+                crate::theme::colors().tree_frame,
+            );
+            winui::baseline_in(top, crate::mac::STRIP_H)
+        } else {
+            winui::baseline_in(top - 5.0, STRIP_H + 5.0)
+        };
         let n = shown as u64;
         let mut left = crate::i18n::tn(n, "{n} download", "{n} downloads");
         let selected = self.selection.ids().len() as u64;
@@ -17065,6 +17083,8 @@ impl App {
         items.push(Radio("Classic", Cmd::Theme("classic"), true, on("classic")));
         // i18n: View → Theme: the system's own colours (its accent colour, its high contrast)
         items.push(Radio("Native", Cmd::Theme("native"), true, on("native")));
+        // i18n: View → Theme: the look made for macOS (a sidebar, one bar with the title and the buttons), a name: keep "Mac" as written
+        items.push(Radio("Mac", Cmd::Theme("mac"), true, on("mac")));
         // i18n: View → Theme: black and white with strong edges, for low vision
         items.push(Radio(
             "High contrast",
@@ -18031,6 +18051,24 @@ impl App {
 
     // ---- painting --------------------------------------------------------------------------
 
+    /// What the list shows, for the Mac look's bar: its node's name in the tree.
+    fn view_title(&self) -> String {
+        let name = |c: Option<Category>, whole: &'static str| match c {
+            Some(c) => crate::i18n::t(&c.label()).to_owned(),
+            None => crate::i18n::t(whole).to_owned(),
+        };
+        match self.view {
+            View::All | View::Active | View::Failed => name(None, "All Downloads"),
+            View::Cat(c) => name(Some(c), ""),
+            View::Unfinished(c) => name(c, "Unfinished"),
+            View::Finished(c) => name(c, "Finished"),
+            View::Queue(q) => self
+                .queues
+                .get(q)
+                .map_or(String::new(), |q| crate::i18n::t(&q.name).to_owned()),
+        }
+    }
+
     /// The Categories tree: each row, the view it selects (None: just toggles) and its branch.
     fn tree_rows(&self) -> Vec<(TreeRow<'static>, Option<View>, Branch)> {
         let cur = self.view;
@@ -18136,7 +18174,7 @@ impl App {
         // Each top node's downloads, as its list would show them (before column filters):
         // the pane is narrow, its children's names fill it already.
         for (row, view, _) in &mut rows {
-            if row.level == 0
+            if (row.level == 0 || crate::mac::on())
                 && let Some(v) = view
             {
                 let n = self.items.iter().filter(|i| self.in_view(*v, i)).count();
@@ -18161,12 +18199,16 @@ impl App {
     ) -> f32 {
         use crate::preview::{self, Shows, Summary};
         let ctx = ui.ctx().clone();
-        let top = o.y + chrome::MENU_H + chrome::pane_top(self.settings.toolbar.look());
-        let bottom = o.y + h - STRIP_H - 5.0;
-        let right = o.x + w - 7.0;
+        let mac = crate::mac::on();
+        let top = self.panes_top(o);
+        let (bottom, right) = if mac {
+            (o.y + h - crate::mac::STRIP_H, o.x + w)
+        } else {
+            (o.y + h - STRIP_H - 5.0, o.x + w - 7.0)
+        };
         // As wide as it was left, the list keeping room of its own (a narrow window: the pane
         // gives way first, never more than 60 % of the room).
-        let room = w - 7.0 - list_left - 4.0;
+        let room = right - o.x - list_left - 4.0;
         let max_w = (room - preview::LIST_KEEPS).max(preview::MIN_WIDTH);
         let pane_w = (self.settings.preview_width as f32)
             .clamp(preview::MIN_WIDTH, max_w)
@@ -18229,9 +18271,10 @@ impl App {
         match event {
             Some(preview::Event::Close) => self.run(Cmd::TogglePreview, None, &ctx),
             Some(preview::Event::Keys) => self.give_keys(Pane::Preview),
+            Some(preview::Event::Reveal) => self.run(Cmd::OpenFolder, None, &ctx),
             None => {}
         }
-        left - 4.0 - o.x
+        left - if mac { 0.0 } else { 4.0 } - o.x
     }
 
     /// What Quick Look has to do with the selection (macOS).
@@ -18306,6 +18349,16 @@ impl App {
         }
         self.popup_serial += 1;
         self.popup = Some((kind, at, self.popup_serial));
+    }
+
+    /// Where the panes (the list, the preview pane) start: under the Mac look's bar, or the menu
+    /// bar and the toolbar.
+    fn panes_top(&self, o: Pos2) -> f32 {
+        if crate::mac::on() {
+            o.y + crate::mac::BAR_H
+        } else {
+            o.y + chrome::MENU_H + chrome::pane_top(self.settings.toolbar.look())
+        }
     }
 
     /// The main window's title bar where the theme draws its own (Windows only: elsewhere the
@@ -18448,7 +18501,17 @@ impl App {
         // The client's content reaches the window's bottom edge, where nothing can cut it: the
         // bottom corners stay square (only the frame and the bar are cut).
         f.corners[1] = 0.0;
+        // The Mac look's window: the system's title bar buttons on MDM's bar. Off before a drawn
+        // look's own frame, on after AppKit's is back.
+        #[cfg(target_os = "macos")]
+        if !crate::mac::on() {
+            crate::unix::macos_unified_bar(&ctx, false);
+        }
         chromeapply::apply(window, &f);
+        #[cfg(target_os = "macos")]
+        if crate::mac::on() {
+            crate::unix::macos_unified_bar(&ctx, true);
+        }
         ctx.data_mut(|d| d.insert_temp(egui::Id::unique("csd-drawn"), f.drawn));
         if !f.drawn {
             return full;
@@ -18574,6 +18637,8 @@ impl App {
         winui::keyboard_in_use(&ctx);
         let o = full.min;
         let (w, h) = (full.width(), full.height());
+        // The Mac look has its own layout (mac.rs); its menus are the system's menu bar's.
+        let mac = crate::mac::on();
         let mut chosen: Option<(Cmd, Option<u64>)> = None;
 
         // The menu bar from the keyboard: F10 or Alt pressed alone opens its first menu, Alt and a
@@ -18657,7 +18722,7 @@ impl App {
                 self.open_menu = None;
                 self.alt_alone = false;
             }
-        } else if self.popup.is_none() && !typing {
+        } else if self.popup.is_none() && !typing && !mac {
             let mut open = None;
             if cfg!(target_os = "macos") {
                 if ctrl_f2 {
@@ -18738,7 +18803,7 @@ impl App {
         }
 
         // Menu bar and its popups: which menu is open is chrome::menubar_next's to say.
-        if let Some(event) = chrome::menu_bar(ui, o, w, self.open_menu) {
+        if !mac && let Some(event) = chrome::menu_bar(ui, o, w, self.open_menu) {
             if event == chrome::MenuBarEvent::Keys {
                 self.give_keys(Pane::Bar);
             }
@@ -18830,9 +18895,13 @@ impl App {
                 let next =
                     |from| tab_to(from, self.show_categories, self.settings.preview_pane, back);
                 let mut pane = next(from);
-                // Past a toolbar that isn't shown.
-                if pane == Pane::Toolbar && self.settings.toolbar.look().is_none() {
-                    pane = next(Some(pane));
+                // Past a toolbar that isn't shown, and the menu bar where it is the system's.
+                for _ in 0..2 {
+                    if (pane == Pane::Toolbar && self.settings.toolbar.look().is_none())
+                        || (pane == Pane::Bar && mac)
+                    {
+                        pane = next(Some(pane));
+                    }
                 }
                 self.give_keys(pane);
                 crate::chrome::show_cues(&ctx);
@@ -18845,7 +18914,40 @@ impl App {
         let buttons = self.shown_toolbar_buttons();
         let tb: Vec<_> = buttons.iter().map(|(b, _)| *b).collect();
         let tb_keys = (self.toolbar_keys && free).then_some(self.toolbar_at);
+        // The Mac look's bar: beside the sidebar, over the list, with the list's search box.
+        let side_w = if mac && self.show_categories {
+            (self.settings.categories_width as f32).clamp(
+                crate::mac::SIDEBAR_MIN,
+                (w * 0.4).max(crate::mac::SIDEBAR_MIN),
+            )
+        } else {
+            0.0
+        };
         let tb_event = match look {
+            _ if mac => {
+                let mut search = match &self.list.filters[0] {
+                    Some(list::Filter::Text(t)) => t.clone(),
+                    _ => String::new(),
+                };
+                let before = search.clone();
+                let title = self.view_title();
+                let bar = crate::mac::Bar {
+                    title: &title,
+                    alone: side_w == 0.0,
+                    search: &mut search,
+                };
+                let rc = egui::Rect::from_min_max(
+                    pos2(o.x + side_w, o.y),
+                    pos2(o.x + w, o.y + crate::mac::BAR_H),
+                );
+                let event = crate::mac::toolbar(ui, rc, bar, &tb, tb_keys);
+                if search != before {
+                    self.list.scroll = 0.0;
+                    self.list.filters[0] =
+                        (!search.is_empty()).then_some(list::Filter::Text(search));
+                }
+                event
+            }
             Some(look) => chrome::toolbar(ui, o, w, look, &tb, tb_keys),
             None => {
                 chrome::etch(ui.painter(), o, w);
@@ -18880,13 +18982,22 @@ impl App {
             let rows = self.tree_rows();
             let tree: Vec<TreeRow<'_>> = rows.iter().map(|(r, ..)| r.clone()).collect();
             // The splitter: the 4 px gap between the pane and the list, dragged sideways.
-            let max_w = (w * 0.6).max(100.0);
-            let cat_w = (self.settings.categories_width as f32).clamp(100.0, max_w);
-            let right = o.x + 6.0 + cat_w;
-            let split = winui::rect(egui::Rect::from_min_max(
-                pos2(right, o.y + chrome::MENU_H + chrome::pane_top(look)),
-                pos2(right + 4.0, o.y + h - STRIP_H - 5.0),
-            ));
+            let (min_w, max_w) = if mac {
+                let min = crate::mac::SIDEBAR_MIN;
+                (min, (w * 0.4).max(min))
+            } else {
+                (100.0, (w * 0.6).max(100.0))
+            };
+            let cat_w = (self.settings.categories_width as f32).clamp(min_w, max_w);
+            let right = o.x + if mac { cat_w } else { 6.0 + cat_w };
+            let split = winui::rect(if mac {
+                egui::Rect::from_min_max(pos2(right - 3.0, o.y), pos2(right + 1.0, o.y + h))
+            } else {
+                egui::Rect::from_min_max(
+                    pos2(right, self.panes_top(o)),
+                    pos2(right + 4.0, o.y + h - STRIP_H - 5.0),
+                )
+            });
             let sr = ui.interact(
                 split,
                 egui::Id::unique("cat-splitter"),
@@ -18900,9 +19011,8 @@ impl App {
             {
                 // The pointer stays on the splitter's middle (the pane's width from its leading
                 // edge: the right in RTL).
-                let nw = (winui::mx(p.x) - o.x - 6.0 - 2.0)
-                    .round()
-                    .clamp(100.0, max_w);
+                let lead = if mac { -1.0 } else { 6.0 + 2.0 };
+                let nw = (winui::mx(p.x) - o.x - lead).round().clamp(min_w, max_w);
                 self.settings.categories_width = nw as u32;
             }
             if sr.drag_stopped() {
@@ -18960,17 +19070,24 @@ impl App {
                 over: None,
             };
             let dragged = self.row_drag.is_some();
-            let ev = chrome::categories(
-                ui,
-                &mut self.icons,
-                o,
-                o.y + h - STRIP_H,
-                right,
-                &tree,
-                self.tree_keys && free,
-                dragged.then_some(&mut drop),
-                look,
-            );
+            let tree_keys = self.tree_keys && free;
+            let drops = dragged.then_some(&mut drop);
+            let ev = if mac {
+                let rc = egui::Rect::from_min_max(o, pos2(right, o.y + h));
+                crate::mac::sidebar(ui, rc, &tree, tree_keys, drops)
+            } else {
+                chrome::categories(
+                    ui,
+                    &mut self.icons,
+                    o,
+                    o.y + h - STRIP_H,
+                    right,
+                    &tree,
+                    tree_keys,
+                    drops,
+                    look,
+                )
+            };
             let over = drop.over.map(|k| (k, targets[k]));
             self.drag_over_tree(&rows, over);
             if let Some(ev) = ev.or(tree_event) {
@@ -19002,7 +19119,9 @@ impl App {
                     }
                 }
             }
-            6.0 + cat_w + 4.0
+            if mac { cat_w } else { 6.0 + cat_w + 4.0 }
+        } else if mac {
+            0.0
         } else {
             6.0
         };
@@ -19016,15 +19135,22 @@ impl App {
         // its splitter leaves it, the list keeping room of its own.
         let list_right = if self.settings.preview_pane {
             self.preview_pane(ui, o, w, h, list_left, free)
+        } else if mac {
+            w
         } else {
             w - 7.0
         };
         let outer = egui::Rect::from_min_max(
+            pos2(o.x + list_left, self.panes_top(o)),
             pos2(
-                o.x + list_left,
-                o.y + chrome::MENU_H + chrome::pane_top(look),
+                o.x + list_right,
+                o.y + h
+                    - if mac {
+                        crate::mac::STRIP_H
+                    } else {
+                        STRIP_H + 4.0
+                    },
             ),
-            pos2(o.x + list_right, o.y + h - STRIP_H - 4.0),
         );
         self.list.menu_open = self.popup.is_some() || self.open_menu.is_some();
         // Another node shows from its top (its rows aren't the last one's).
@@ -19078,6 +19204,10 @@ impl App {
             self.tree_keys = false;
             self.toolbar_keys = false;
             self.preview_keys = false;
+        }
+        if let Some(row) = crate::testshot::row().filter(|r| *r < ids.len()) {
+            self.selection
+                .apply(crate::selection::Pick::Only(row), &ids);
         }
         if let Some(pick) = r.pick {
             self.selection.apply(pick, &ids);
@@ -19156,7 +19286,8 @@ impl App {
         {
             chosen = Some((cmd, None));
         }
-        self.status_strip(ui, o, w, h, ids.len());
+        let strip_x = if mac { list_left } else { 0.0 };
+        self.status_strip(ui, pos2(o.x + strip_x, o.y), w - strip_x, h, ids.len());
         if let Some((i, pos)) = r.context {
             self.open_popup_asked(Popup::Item(i.map(|i| ids[i])), pos, &ctx);
         }
@@ -23957,6 +24088,33 @@ impl eframe::App for App {
 }
 
 impl App {
+    /// The system's menu bar follows MDM's menus, and what was chosen there is done.
+    #[cfg(target_os = "macos")]
+    fn mac_menu_step(&mut self, ctx: &egui::Context) {
+        use tray_icon::menu::accelerator::Code;
+        if self.headless || cfg!(test) {
+            return;
+        }
+        for cmd in self.mac_menu.chosen() {
+            self.run(cmd, None, ctx);
+        }
+        if !self.mac_menu.due(ctx) {
+            return;
+        }
+        let menus: Vec<(String, Vec<MenuEntry<Cmd>>)> = chrome::menu_titles()
+            .into_iter()
+            .enumerate()
+            .map(|(i, title)| (title, self.menu_entries(i)))
+            .collect();
+        let keys = [
+            (Cmd::AddUrl, Code::KeyN),
+            (Cmd::BatchClipboard, Code::KeyB),
+            (Cmd::Find, Code::KeyF),
+        ];
+        self.mac_menu
+            .follow(ctx, &menus, (Cmd::About, Cmd::Options), &keys);
+    }
+
     fn initialize_category_folders(&mut self, ctx: &egui::Context) {
         if self.settings.category_folders_initialized
             || self.category_setup.is_none()
@@ -24012,6 +24170,8 @@ impl App {
         // that hangs is reported too, minimized or not (#202).
         crate::crash::logic_begin();
         self.initialize_category_folders(ctx);
+        #[cfg(target_os = "macos")]
+        self.mac_menu_step(ctx);
         // Windows' "Animation effects" followed (#2188).
         #[cfg(windows)]
         crate::theme::follow_motion(ctx);
@@ -24245,6 +24405,7 @@ impl App {
         }
         crate::crash::window("main");
         let ctx = ui.ctx().clone();
+        crate::testshot::step(&ctx);
         // Clicked without the keyboard (X11, the main window back from the notification area):
         // the keyboard comes with the click.
         dialogs::keyboard_to_click(&ctx);

@@ -1,5 +1,5 @@
 #!/bin/bash
-# A light "Mister Download Manager.app" of a build's programs, for the macOS runner's checks and
+# A light "Vinh Download.app" of a build's programs, for the macOS runner's checks and
 # pictures (macos-showcase.yml): macOS names the app in its menu bar, Dock and menu bar item by
 # the bundle, as it does the release's. The release's own bundle (build-macos.sh) adds the Safari
 # extension, the browsers' extension files and the signatures; dmg-check.sh checks that one.
@@ -31,8 +31,8 @@ cat >"$app/Contents/Info.plist" <<EOF
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-  <key>CFBundleName</key><string>Mister Download Manager</string>
-  <key>CFBundleDisplayName</key><string>Mister Download Manager</string>
+  <key>CFBundleName</key><string>Vinh Download</string>
+  <key>CFBundleDisplayName</key><string>Vinh Download</string>
   <key>CFBundleIdentifier</key><string>io.github.anefzaoui.misterdownloadmanager</string>
   <key>CFBundleVersion</key><string>$version_apple</string>
   <key>CFBundleShortVersionString</key><string>$version_base</string>

@@ -19,10 +19,24 @@ impl App {
         if winui::rtl() {
             preview.0 = Icon::PreviewPaneLeft;
         }
-        self.settings
-            .toolbar
-            .shown_buttons()
+        // The Mac look's bar has the everyday ones, unless the user chose their own; the rest
+        // are in the menus, as on every Mac.
+        const MAC: [&str; 6] = [
+            "add-url",
+            "resume",
+            "stop",
+            "delete",
+            "scheduler",
+            "preview",
+        ];
+        let bar = &self.settings.toolbar;
+        let few = crate::mac::on() && bar.buttons.is_empty();
+        if crate::mac::on() && !bar.shown {
+            return Vec::new();
+        }
+        bar.shown_buttons()
             .into_iter()
+            .filter(|b| !few || MAC.contains(&crate::toolbar::STANDARD[*b].0))
             .map(|b| {
                 if b == PREVIEW {
                     let (icon, label, on) = preview;

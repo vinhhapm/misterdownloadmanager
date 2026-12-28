@@ -278,6 +278,9 @@ pub struct Settings {
     /// The look (#45): a built-in theme's id ("classic", the default) or a theme file's name in
     /// the data folder's `themes` folder (crate::themefile).
     pub theme: String,
+    /// macOS: the Mac look has been given once (crate::mac::first_start), so a theme picked
+    /// afterwards stays, the classic one too.
+    pub mac_look_given: bool,
     /// View → Draw with (#89): OpenGL or Direct3D (Windows only), used from the next start.
     /// None: MDM's default (`renderer::DEFAULT`), which may change.
     pub renderer: Option<crate::renderer::Api>,
@@ -958,6 +961,7 @@ impl Default for Settings {
             dark_mode_support: true,
             always_dark: false,
             theme: "classic".into(),
+            mac_look_given: false,
             renderer: None,
             software_drawing: false,
             window_system: None,

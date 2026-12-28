@@ -1,0 +1,96 @@
+# Mac: the default look on macOS. A flat window, a grey sidebar, one blue accent, soft corners.
+# Its window layout (one bar with the system's own title bar buttons, a sidebar with rounded
+# rows, tall list rows) is drawn by crate::mac; this file holds its colours and sizes.
+
+name = "Mac"
+icon-set = "metro"
+icons = "mono"
+
+[controls]
+field-focus = "ring"
+check = "fluent"
+button = "fluent"
+progress = "bar"
+scroll = "overlay"
+caption = "system"
+focus = "ring"
+
+[sizes]
+radius = 6
+"radius.button" = 6
+"radius.part" = 5
+"radius.check" = 4
+"radius.flyout" = 10
+"radius.menu-item" = 5
+"radius.egui" = 6
+"radius.popup" = 8
+border = 1
+"focus-line" = 2
+"list.row" = 44
+"list.header" = 28
+
+[seeds.light]
+background = "#ffffff"
+surface = "#ffffff"
+header = "#ffffff"
+text = "#1d1d1f"
+accent = "#0a64d8"
+selection = "#0a64d8"
+error = "#c42b1c"
+warning = "#8a5a00"
+success = "#1d7a36"
+
+[seeds.dark]
+background = "#1e1e1f"
+surface = "#1e1e1f"
+header = "#1e1e1f"
+text = "#f2f2f4"
+accent = "#4aa0ff"
+selection = "#0a5fd0"
+error = "#ff8f80"
+warning = "#f7c35c"
+success = "#5fd17a"
+
+[light]
+"text.muted" = "#696971"
+tree = "#f0f0f2"
+"tree.frame" = "#dcdce0"
+"list.frame" = "#dcdce0"
+"list.grid" = "#ffffff"
+"header.sep" = "#e6e6ea"
+"header.sorted" = "#f4f4f6"
+"selection.inactive" = "#d9d9de"
+"selection.text" = "#ffffff"
+"toolbar.hot" = "#ececef"
+"toolbar.hot.faint" = "#f4f4f6"
+"toolbar.hot.border" = "#00000000"
+"toolbar.pressed" = "#d9d9de"
+"progress.track" = "#e2e2e6"
+"progress.bar" = "#0a64d8"
+"field.border" = "#c9c9cf"
+"field.bottom" = "#c9c9cf"
+"menu.hot" = "#e4e4e9"
+"button.border" = "#c9c9cf"
+"button.bottom" = "#c9c9cf"
+
+[dark]
+"text.muted" = "#96969c"
+tree = "#29292b"
+"tree.frame" = "#3b3b3d"
+"list.frame" = "#3b3b3d"
+"list.grid" = "#1e1e1f"
+"header.sep" = "#333335"
+"header.sorted" = "#29292b"
+"selection.inactive" = "#434347"
+"selection.text" = "#ffffff"
+"toolbar.hot" = "#39393c"
+"toolbar.hot.faint" = "#2f2f32"
+"toolbar.hot.border" = "#00000000"
+"toolbar.pressed" = "#48484c"
+"progress.track" = "#48484c"
+"progress.bar" = "#4aa0ff"
+"field.border" = "#4c4c50"
+"field.bottom" = "#4c4c50"
+"menu.hot" = "#434347"
+"button.border" = "#55555a"
+"button.bottom" = "#55555a"

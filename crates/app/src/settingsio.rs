@@ -61,6 +61,7 @@ pub const LEFT_OUT: &[(&str, Left)] = &[
     ("branches", Left::Machine),
     ("view", Left::Machine),
     ("preview_width", Left::Machine),
+    ("mac_look_given", Left::Machine),
     ("drop_target", Left::Machine),
     ("drop_target_pos", Left::Machine),
     ("mini_mode", Left::Machine),

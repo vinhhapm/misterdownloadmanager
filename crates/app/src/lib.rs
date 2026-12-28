@@ -62,6 +62,9 @@ mod listbackup;
 mod listbench;
 mod logo;
 mod lookwatch;
+mod mac;
+#[cfg(target_os = "macos")]
+mod macmenu;
 mod metered;
 mod model;
 mod mover;
@@ -123,6 +126,7 @@ mod swarm;
 mod sysprogress;
 // Off-screen test copies: pointer steps played into the main window (#2692's checks).
 mod testpointer;
+mod testshot;
 mod theme;
 mod themefile;
 mod themeicons;
@@ -795,7 +799,10 @@ fn app() -> eframe::Result {
         move |cmd: &mdm_ipc::Command| videolookup::answer_here(&menu, cmd, &rt)
     });
     // The list and settings, read before the window opens: it comes back where it was left.
-    let loaded = store::load();
+    #[cfg_attr(not(target_os = "macos"), allow(unused_mut))]
+    let mut loaded = store::load();
+    #[cfg(target_os = "macos")]
+    mac::first_start(&mut loaded);
     // Its language and Options' subtitles: the menu's answers about found videos are given
     // from now on (before, they are `pending`, and the browser asks again).
     i18n::set_lang(loaded.settings.language.as_deref());

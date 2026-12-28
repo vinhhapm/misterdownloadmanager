@@ -768,6 +768,8 @@ impl OptionsDialog {
         // A phone (phone.rs): the sections as a list of rows, each opening its page.
         let phone = crate::app::phone::active(ctx);
         let listing = phone && !self.phone_section;
+        // The Mac look: the sections in a sidebar, where the tabs are otherwise.
+        let mac = !phone && crate::mac::on();
         let client = if listing {
             // The sections, and Helpers after them.
             let rows =
@@ -780,6 +782,8 @@ impl OptionsDialog {
             // A section's page on a phone: no tabs, so its content (16 to 414 points) is laid
             // out 412 wide, moved left by `PHONE_PAGE_SHIFT`: full size on most phones.
             [430.0 - 2.0 * PHONE_PAGE_SHIFT, 506.0]
+        } else if mac {
+            [430.0 + crate::mac::SECTIONS_W, 506.0 - MAC_UP]
         } else {
             [430.0, 506.0]
         };
@@ -803,6 +807,12 @@ impl OptionsDialog {
             } else {
                 o
             };
+            let window = o;
+            let o = if mac {
+                o + vec2(crate::mac::SECTIONS_W, -MAC_UP)
+            } else {
+                o
+            };
             // A phone: ← in the top bar, or Back, goes back to the list.
             if phone && winui::take_key(ui, egui::Key::Escape) {
                 self.phone_section = false;
@@ -812,7 +822,18 @@ impl OptionsDialog {
             const ORDER: [usize; 12] = [0, 1, 2, 3, 4, 11, 5, 6, 7, 8, 9, 10];
             let at = ORDER.iter().position(|p| *p == self.page).unwrap_or(0);
             let by_key = winui::tab_keys(ui, ORDER.len(), at).map(|i| ORDER[i]);
-            let tabbed = if phone { None } else { tabs(ui, o, self.page) };
+            let tabbed = if phone {
+                None
+            } else if mac {
+                let sections = ORDER.map(|page| {
+                    let label = PHONE_SECTIONS.iter().find(|(p, _)| *p == page);
+                    let label = label.map_or(if page == 8 { "Sounds" } else { "Remote" }, |s| s.1);
+                    (page, section_icon(page), label)
+                });
+                crate::mac::sections(ui, window, client[1], &sections, self.page)
+            } else {
+                tabs(ui, o, self.page)
+            };
             if let Some(p) = tabbed.or(by_key) {
                 self.page = p;
             }
@@ -8208,6 +8229,26 @@ impl OptionsDialog {
         } else {
             Outcome::Open
         }
+    }
+}
+
+/// How far a page moves up where the tabs aren't over it (the Mac look).
+const MAC_UP: f32 = 38.0;
+
+/// A section's icon, as its page's header has it.
+fn section_icon(page: usize) -> Icon {
+    match page {
+        0 => Icon::PageGeneral,
+        1 => Icon::PageFileTypes,
+        2 => Icon::PageSaveTo,
+        3 => Icon::PageDownloads,
+        4 => Icon::PageConnection,
+        5 => Icon::PageProxy,
+        6 | 7 => Icon::PageLogins,
+        8 => Icon::PageSounds,
+        9 => Icon::PageRegional,
+        10 => Icon::PageArchives,
+        _ => Icon::PageRemote,
     }
 }
 

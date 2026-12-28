@@ -10479,7 +10479,7 @@ pub fn macos_log_windows() {
 /// keeps it in memory).
 #[cfg(target_os = "macos")]
 #[allow(unsafe_code)]
-fn macos_title_double_click() -> crate::chromeapply::DoubleClick {
+pub fn macos_title_double_click() -> crate::chromeapply::DoubleClick {
     use objc2::msg_send;
     use objc2::runtime::{AnyClass, AnyObject};
     use objc2_foundation::NSString;
@@ -11863,5 +11863,197 @@ pub mod folder_events {
         }
         // Its type differs by system and C library; the kinds are 32 bits.
         KINDS.contains(&(st.f_type as u32))
+    }
+}
+
+/// macOS: the memory the app uses as Activity Monitor counts it (its physical footprint, the
+/// graphics' part too), in bytes.
+#[cfg(target_os = "macos")]
+#[allow(unsafe_code)]
+pub fn macos_memory_footprint() -> Option<u64> {
+    let mut info = std::mem::MaybeUninit::<libc::rusage_info_v2>::zeroed();
+    // SAFETY: the flavor RUSAGE_INFO_V2 fills a rusage_info_v2, which `info` is, for this
+    // process; read only when the call says it did (0), every field an integer.
+    unsafe {
+        let asked = libc::proc_pid_rusage(
+            libc::getpid(),
+            libc::RUSAGE_INFO_V2,
+            info.as_mut_ptr().cast(),
+        );
+        (asked == 0).then(|| info.assume_init().ri_phys_footprint)
+    }
+}
+
+/// macOS: the main window's title bar as one with MDM's own bar (the Mac look, crate::mac), or
+/// AppKit's plain one again. One with it, the content reaches the window's top, AppKit's title is
+/// hidden and its close, minimize and zoom buttons stay where its own apps with a toolbar have
+/// them, by an empty toolbar in the unified style. In full screen the empty toolbar is hidden (it
+/// would cover MDM's bar). Asked every frame; done only when something changed.
+#[cfg(target_os = "macos")]
+#[allow(unsafe_code)]
+pub fn macos_unified_bar(ctx: &egui::Context, on: bool) {
+    use objc2::msg_send;
+    use objc2::rc::Allocated;
+    use objc2::runtime::{AnyClass, AnyObject, Bool};
+    use objc2_foundation::{NSPoint, NSRect, NSString};
+    use std::sync::Mutex;
+    /// NSWindowStyleMaskFullSizeContentView.
+    const FULL_SIZE_CONTENT_VIEW: usize = 1 << 15;
+    /// The window and what it was last given: on, and in full screen.
+    static GIVEN: Mutex<Option<(isize, bool, bool)>> = Mutex::new(None);
+    let full = ctx.input(|i| i.viewport().fullscreen) == Some(true);
+    let mut given = GIVEN.lock().unwrap_or_else(|e| e.into_inner());
+    match *given {
+        None if !on => return,
+        Some((_, was, was_full)) if (was, was_full) == (on, full) => return,
+        _ => {}
+    }
+    let Some(win) = macos_titled_window(crate::MAIN_TITLE) else {
+        return;
+    };
+    // SAFETY: on the main thread (`macos_titled_window` gives a window only there), one of
+    // NSApp's windows; NSWindow's and NSToolbar's documented setters with their own types; the
+    // toolbar made here is released once the window has it.
+    unsafe {
+        if !full {
+            let style: usize = msg_send![win, styleMask];
+            let want = if on {
+                style | FULL_SIZE_CONTENT_VIEW
+            } else {
+                style & !FULL_SIZE_CONTENT_VIEW
+            };
+            // Placed again by its top left, as `macos_drawn_chrome` does, and for its reason.
+            let before: NSRect = msg_send![win, frame];
+            if want != style {
+                let _: () = msg_send![win, setStyleMask: want];
+            }
+            let _: () = msg_send![win, setTitlebarAppearsTransparent: Bool::new(on)];
+            // NSWindowTitleHidden = 1, NSWindowTitleVisible = 0.
+            let _: () = msg_send![win, setTitleVisibility: isize::from(on)];
+            if on {
+                if let Some(cls) = AnyClass::get(c"NSToolbar") {
+                    let name = NSString::from_str("main");
+                    let fresh: Allocated<AnyObject> = msg_send![cls, alloc];
+                    let bar: Option<objc2::rc::Retained<AnyObject>> =
+                        msg_send![fresh, initWithIdentifier: &*name];
+                    if let Some(bar) = bar {
+                        let _: () = msg_send![win, setToolbar: &*bar];
+                        // NSWindowToolbarStyleUnified = 3: 52 points tall, as `mac::BAR_H`.
+                        let _: () = msg_send![win, setToolbarStyle: 3isize];
+                    }
+                }
+                // NSTitlebarSeparatorStyleNone = 1: MDM draws the line under its bar.
+                let _: () = msg_send![win, setTitlebarSeparatorStyle: 1isize];
+            } else {
+                let none: *mut AnyObject = std::ptr::null_mut();
+                let _: () = msg_send![win, setToolbar: none];
+                let _: () = msg_send![win, setTitlebarSeparatorStyle: 0isize];
+            }
+            let _: () = msg_send![win, setFrame: before, display: Bool::YES];
+            let top_left = NSPoint::new(before.origin.x, before.origin.y + before.size.height);
+            let _: () = msg_send![win, setFrameTopLeftPoint: top_left];
+            let view: *mut AnyObject = msg_send![win, contentView];
+            if !view.is_null() {
+                let _: Bool = msg_send![win, makeFirstResponder: view];
+            }
+        }
+        let bar: *mut AnyObject = msg_send![win, toolbar];
+        if !bar.is_null() {
+            let _: () = msg_send![bar, setVisible: Bool::new(!full)];
+        }
+    }
+    *given = Some((win as isize, on, full));
+    ctx.request_repaint();
+}
+
+/// A system font's bytes, mapped from disk ([`macos_map_system_font`]).
+#[cfg(target_os = "macos")]
+pub struct MappedFont {
+    at: *const u8,
+    len: usize,
+}
+
+// SAFETY: the bytes are never written, by MDM or by anyone (a sealed volume), and the mapping
+// lasts as long as the value.
+#[cfg(target_os = "macos")]
+#[allow(unsafe_code)]
+unsafe impl Send for MappedFont {}
+#[cfg(target_os = "macos")]
+#[allow(unsafe_code)]
+unsafe impl Sync for MappedFont {}
+
+#[cfg(target_os = "macos")]
+#[allow(unsafe_code)]
+impl AsRef<[u8]> for MappedFont {
+    fn as_ref(&self) -> &[u8] {
+        // SAFETY: `at` is a readable mapping of `len` bytes, unmapped only when dropped.
+        unsafe { std::slice::from_raw_parts(self.at, self.len) }
+    }
+}
+
+#[cfg(target_os = "macos")]
+#[allow(unsafe_code)]
+impl Drop for MappedFont {
+    fn drop(&mut self) {
+        // SAFETY: the mapping `macos_map_system_font` made, given back once.
+        unsafe { libc::munmap(self.at.cast_mut().cast(), self.len) };
+    }
+}
+
+/// The font file at `path`, of at most `max` bytes, mapped from disk where it is on the sealed
+/// system volume: its pages are shared with every program and aren't MDM's own memory. None for a
+/// file anywhere else, which could be cut short while mapped (theme.rs `fonts_folder_font`).
+#[cfg(target_os = "macos")]
+#[allow(unsafe_code)]
+pub fn macos_map_system_font(path: &std::path::Path, max: u64) -> Option<MappedFont> {
+    use std::os::fd::AsRawFd as _;
+    let path = path.canonicalize().ok()?;
+    if !path.starts_with("/System/Library/Fonts") {
+        return None;
+    }
+    let file = std::fs::File::open(path).ok()?;
+    // SAFETY: plain calls on a file open for the whole of them; both results are checked.
+    let sealed = unsafe {
+        let mut at: libc::statfs = std::mem::zeroed();
+        libc::fstatfs(file.as_raw_fd(), &mut at) == 0 && at.f_flags & libc::MNT_RDONLY as u32 != 0
+    };
+    let len = file.metadata().ok()?.len();
+    if !sealed || len == 0 || len > max {
+        return None;
+    }
+    let len = usize::try_from(len).ok()?;
+    // SAFETY: a new read-only mapping of the open file, which outlives the file being closed.
+    let at = unsafe {
+        libc::mmap(
+            std::ptr::null_mut(),
+            len,
+            libc::PROT_READ,
+            libc::MAP_PRIVATE,
+            file.as_raw_fd(),
+            0,
+        )
+    };
+    (at != libc::MAP_FAILED).then_some(MappedFont {
+        at: at.cast_const().cast(),
+        len,
+    })
+}
+
+#[cfg(all(test, target_os = "macos"))]
+mod mapped_font_tests {
+    /// The system's own font is mapped whole; any other file is left to be read.
+    #[test]
+    fn only_the_sealed_volumes_fonts_are_mapped() {
+        let path = std::path::Path::new("/System/Library/Fonts/Monaco.ttf");
+        let map = super::macos_map_system_font(path, u64::MAX).expect("mapped");
+        assert!(map.as_ref() == std::fs::read(path).unwrap().as_slice());
+        assert!(
+            super::macos_map_system_font(path, 1000).is_none(),
+            "larger than asked"
+        );
+        let dir = tempfile::tempdir().unwrap();
+        let own = dir.path().join("a.ttf");
+        std::fs::copy(path, &own).unwrap();
+        assert!(super::macos_map_system_font(&own, u64::MAX).is_none());
     }
 }

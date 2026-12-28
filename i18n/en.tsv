@@ -911,7 +911,7 @@
 #. text in phone.rs; text in remote.rs
 #. remote control page (on a phone): tab: every download
 	All	All
-#. item in the Categories tree in the main window
+#. message or event log entry in the main window; item in the Categories tree in the main window
 	All Downloads	All Downloads
 #. text in phoneoptions.rs; text in settingsnames.rs
 #. the phone's Settings → Link grabber → "Only these file types": none chosen, every type is kept
@@ -1471,7 +1471,7 @@
 #. text in extension.rs
 #. the headline of the window that offers the browser extension
 	Catch downloads from your browser	Catch downloads from your browser
-#. text in the main window (menus, toolbar, Categories pane); text in phonesettings.rs; text in settingsnames.rs
+#. text in the main window (menus, toolbar, Categories pane); text in mac.rs; text in phonesettings.rs; text in settingsnames.rs
 #. title of the side pane that lists the categories
 	Categories	Categories
 #. page title in the Options window
@@ -1884,7 +1884,8 @@
 #. text in phoneoptions.rs
 #. the phone's form for a server's own number of connections
 	Connections to a server	Connections to a server
-#. text in the Options window
+#. text in the Options window; text in preview.rs
+#. label in the preview pane: how many connections the download uses
 	Connections:	Connections:
 #. text in a dialog box
 #. Certificate warning: question before Continue once / Always for this site / Cancel
@@ -2835,7 +2836,7 @@
 #. text in a download's progress window; text in the Scheduler window
 #. Zip preview's column: the file's name (its path inside the ZIP)
 	File Name	File Name
-#. text in a dialog box; text in phoneforms.rs; text in the Download video window; text in videophone.rs
+#. text in a dialog box; text in phoneforms.rs; text in phonekit.rs; text in the Download video window; text in videophone.rs
 #. Download File Info: label before the file's name (its folder is in Save to, above)
 #. Move/Rename on a phone: the label over the file's new name
 	File name	File name
@@ -2920,7 +2921,7 @@
 #. text in setup.rs
 #. button of the first start's setup window, on its last step: the setup is done
 	Finish	Finish
-#. item in the Categories tree in the main window; text in phone.rs; text in remote.rs
+#. message or event log entry in the main window; item in the Categories tree in the main window; text in phone.rs; text in remote.rs
 #. adjective: the downloads that are complete
 #. remote control page (on a phone): tab: downloads finished
 	Finished	Finished
@@ -4306,6 +4307,10 @@
 #. text in whereis.rs
 #. how far a download's server is, by its round trip (60 to 150 ms)
 	medium	medium
+#. text in mac.rs
+#. at the foot of the main window's sidebar: how much of the computer's memory the app uses now; {size} e.g. "112 MB"
+#. {size} = a file size such as "4.2 MB" (keep the braces as they are)
+	Memory: {size}	Memory: {size}
 #. text in minimode.rs; text in phonebrowser.rs
 #. the phone's browser: a button, its menu
 	Menu	Menu
@@ -4541,6 +4546,8 @@
 #. text in the Download video window; text in videophone.rs
 #. why "Embed chapters" is greyed in Download video: the choice is a sound converted to MP3, Opus or FLAC, which MDM saves without chapters
 	MP3, Opus and FLAC files are saved without chapters	MP3, Opus and FLAC files are saved without chapters
+#. message or event log entry in the main window
+	mp4	mp4
 #. text in errors.rs
 	much slower than the other connections; reconnecting	much slower than the other connections; reconnecting
 #. text in the download list (sizes, speeds, status)
@@ -4722,7 +4729,7 @@
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Niue	Niue
-#. button in a dialog box; text in a dialog box; text in a download's progress window
+#. button in a dialog box; text in a dialog box; text in preview.rs; text in a download's progress window
 	No	No
 #. text in the Options window; text in phoneoptions.rs
 #. Options → Accounts: the title in the empty list of debrid service accounts
@@ -5439,7 +5446,7 @@
 #. text in a download's progress window
 #. Zip preview's column: the file's size as packed (compressed) inside the ZIP
 	Packed	Packed
-#. text in gallerydlg.rs; text in galleryphone.rs; text in the Download video window; text in videophone.rs
+#. text in gallerydlg.rs; text in galleryphone.rs; text in phonesel.rs; text in the Download video window; text in videophone.rs
 	Page address	Page address
 #. text in grabberphone.rs
 #. the phone's Link grabber: the box for a page's address (its links are taken) or links
@@ -6031,6 +6038,9 @@
 #. text in a download's Properties window
 #. {result} = how the last attempt ended (a status or an error message)
 	Result: {result}	Result: {result}
+#. text in preview.rs
+#. label in the preview pane: whether the download can be paused and continued later
+	Resumable:	Resumable:
 #. text in android/notices.rs; text in phonedl.rs; text in a download's progress window
 #. verb: continue the download
 	Resume	Resume
@@ -6221,6 +6231,9 @@
 #. text in phoneoptions.rs
 #. the phone's Settings → Proxy / Socks: the automatic configuration script's address
 	Script address	Script address
+#. text in mac.rs
+#. placeholder of the search box over the download list (it searches the file names)
+	Search	Search
 #. text in phone.rs
 #. the hint in the phone's search field
 	Search downloads	Search downloads
@@ -6388,7 +6401,8 @@
 #. the phone's bottom bar: the page of the app's settings
 #. the phone's browser's menu: the browser's settings
 	Settings	Settings
-#. button in the Options window
+#. text in macmenu.rs; button in the Options window
+#. the app's menu in macOS's menu bar: opens the Options window
 #. button: opens the DNS's details (how it's asked, its servers, a test)
 #. the trailing ... means it opens a window: keep it
 	Settings...	Settings...
@@ -6524,6 +6538,9 @@
 #. text in the Options window; text in settingsnames.rs
 #. checkbox: a click on MDM's icon in the notification area (system tray) shows a small panel over it with the downloads now running, their progress, Pause and Cancel; unticked, the click shows or hides the main window
 	Show downloads when the notification area icon is clicked	Show downloads when the notification area icon is clicked
+#. button in preview.rs
+#. the preview pane's button on macOS: shows the download's file in Finder
+	Show in Finder	Show in Finder
 #. button in a dialog box; text in a dialog box
 #. button: shows these downloads in MDM's list, selected
 	Show in list	Show in list
@@ -8220,6 +8237,8 @@
 	Ticked: {files}, {size}	Ticked: {files}, {size}
 #. text in a download's progress window; text in the Scheduler window
 	Time left	Time left
+#. text in preview.rs
+	Time left:	Time left:
 #. text in statswin.rs
 #. Statistics window, Summary: the time downloads were receiving data (paused, queued or waiting doesn't count)
 	Time spent downloading:	Time spent downloading:
@@ -8367,6 +8386,8 @@
 #. text in phone.rs; text in phonetorrent.rs; text in a download's progress window
 #. the phone's summary card: over the speed of every running download together
 	Transfer rate	Transfer rate
+#. text in preview.rs
+	Transfer rate:	Transfer rate:
 #. message or event log entry in the main window
 #. title of the notice shown as the user turns off MDM's icon in the notification area (system tray)
 	Tray icon off	Tray icon off
@@ -8536,7 +8557,7 @@
 	Under the icons	Under the icons
 #. text in phonedl.rs; text in phonekit.rs
 	Undo	Undo
-#. item in the Categories tree in the main window; text in phone.rs; text in remote.rs
+#. message or event log entry in the main window; item in the Categories tree in the main window; text in phone.rs; text in remote.rs
 #. adjective: the downloads that are not complete yet
 #. remote control page (on a phone): tab: downloads not finished yet
 	Unfinished	Unfinished
@@ -8733,7 +8754,7 @@
 	User name:	User name:
 #. page title in the Options window; text in the Options window; text in phoneoptions.rs
 	User names and passwords for servers/sites	User names and passwords for servers/sites
-#. text in the Options window; text in settingsnames.rs
+#. text in the Options window; text in phoneoptions.rs; text in settingsnames.rs
 #. Site rules: column title: the User-Agent the rule sends (the name a browser or program gives itself to sites)
 	User-Agent	User-Agent
 #. text in the Options window; text in phoneoptions.rs; text in settingsnames.rs
@@ -9153,7 +9174,7 @@
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Yemen	Yemen
-#. button in a dialog box; text in a dialog box; text in the Options window; text in a download's progress window
+#. button in a dialog box; text in a dialog box; text in the Options window; text in preview.rs; text in a download's progress window
 	Yes	Yes
 #. button in helpers.rs
 #. the first start's helpers: download every missing helper (yt-dlp, ffmpeg, Node.js) at once (the recommended answer)
@@ -9300,6 +9321,8 @@
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Zimbabwe	Zimbabwe
+#. message or event log entry in the main window
+	zip	zip
 #. text in zipphone.rs; text in zippreview.rs
 #. title of the window that lists the files inside a ZIP on its server, to tick those to download (#1775)
 	Zip preview	Zip preview
@@ -10736,7 +10759,7 @@ key	Type a name	Type a name
 #. key name or combination in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 #. translate key names as the keyboard shows them (e.g. Strg for Ctrl)
 key	Up / Down	Up / Down
-#. menu command in the main window
+#. menu command in the main window; menu command in macmenu.rs
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 menu	&About Mister Download Manager	&About Mister Download Manager
 #. menu command in the main window
@@ -10826,6 +10849,9 @@ menu	&Link grabber...	&Link grabber...
 #. View → Toolbar: the buttons show their icon alone
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 menu	&No text	&No text
+#. menu command in macmenu.rs
+#. & marks the keyboard shortcut letter: keep one & before a letter of the translation
+menu	&Open	&Open
 #. menu command in the main window
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 menu	&Options	&Options
@@ -10915,6 +10941,8 @@ menu	&Window system	&Window system
 #. View → Window system: X11's windows, through XWayland in a Wayland session (names of Linux display systems, usually kept as is)
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 menu	&X11 (XWayland)	&X11 (XWayland)
+#. menu command in macmenu.rs
+menu	A	A
 #. menu command in the main window
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 menu	Add &batch download	Add &batch download
@@ -11012,6 +11040,8 @@ menu	Classic	Classic
 #. menu command in the main window
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 menu	Clear all &filters	Clear all &filters
+#. menu command in macmenu.rs
+menu	Close	Close
 #. menu command in the main window
 menu	Copy magnet link	Copy magnet link
 #. menu command in the main window
@@ -11140,6 +11170,9 @@ menu	Luna	Luna
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 menu	Ma&ximize	Ma&ximize
 #. menu command in the main window
+#. View → Theme: the look made for macOS (a sidebar, one bar with the title and the buttons), a name: keep "Mac" as written
+menu	Mac	Mac
+#. menu command in the main window
 menu	MDM crashed inside the graphics driver with it	MDM crashed inside the graphics driver with it
 #. menu command in the main window
 #. View → Draw with: a graphics system's name (Apple's), usually kept as is
@@ -11160,6 +11193,8 @@ menu	Mi&nimize	Mi&nimize
 #. menu command in the main window
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 menu	Mister Download Manager &Home Page	Mister Download Manager &Home Page
+#. menu command in macmenu.rs
+menu	More	More
 #. menu command in the main window
 menu	Move/Rename (Ctrl-M)	Move/Rename (Ctrl-M)
 #. menu command in the main window
@@ -11372,7 +11407,7 @@ menu	To &IDM export file...	To &IDM export file...
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 #. the trailing ... means it opens a window: keep it
 menu	To &text file...	To &text file...
-#. menu command in the main window; menu command in the main window (menus, toolbar, Categories pane)
+#. menu command in the main window; menu command in the main window (menus, toolbar, Categories pane); menu command in mac.rs
 #. noun: the toolbar (submenu of View with its settings)
 menu	Toolbar	Toolbar
 #. menu command in the main window

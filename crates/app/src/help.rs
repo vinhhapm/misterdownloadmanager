@@ -1032,7 +1032,7 @@ pub(crate) fn template_parts<'a>(template: &'a str, names: &[&str]) -> Vec<(&'a 
 }
 
 /// The credit's picture (`brand::PICTURE`) in `rc`, read once.
-fn credit_picture(ui: &egui::Ui, rc: egui::Rect) {
+pub(crate) fn credit_picture(ui: &egui::Ui, rc: egui::Rect, corners: egui::CornerRadius) {
     let ctx = ui.ctx();
     let id = egui::Id::unique("credit-picture");
     let kept = ctx.data(|d| d.get_temp::<egui::TextureHandle>(id));
@@ -1049,7 +1049,17 @@ fn credit_picture(ui: &egui::Ui, rc: egui::Rect) {
         Some(t)
     });
     if let Some(t) = texture {
-        egui::Image::new((t.id(), rc.size())).paint_at(ui, rc);
+        // Cut to the box's shape: the picture's middle, not squeezed.
+        let size = t.size_vec2();
+        let side = vec2(rc.width(), rc.height()) / (rc.width() / size.x).max(rc.height() / size.y);
+        let uv = egui::Rect::from_center_size(
+            egui::pos2(0.5, 0.5),
+            vec2(side.x / size.x, side.y / size.y),
+        );
+        egui::Image::new((t.id(), rc.size()))
+            .uv(uv)
+            .corner_radius(corners)
+            .paint_at(ui, rc);
     }
 }
 
@@ -1116,7 +1126,11 @@ impl About {
                 );
                 let mut below = o.y + 72.0 + 13.0 * lines as f32;
                 // This fork's credit, its picture in the logo's column, and the original's.
-                credit_picture(ui, r(o, 18.0, below + 4.0 - o.y, 44.0, 40.6));
+                credit_picture(
+                    ui,
+                    r(o, 18.0, below + 4.0 - o.y, 44.0, 40.6),
+                    egui::CornerRadius::ZERO,
+                );
                 let credit = below + 16.0;
                 winui::text(&p, o.x + 80.0, credit, crate::brand::CREDIT, ink);
                 winui::text(

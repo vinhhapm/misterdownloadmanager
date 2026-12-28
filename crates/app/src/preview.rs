@@ -482,6 +482,8 @@ pub enum Event {
     Close,
     /// The pane takes the keys: a screen reader moved its focus there.
     Keys,
+    /// The Mac look's button: the download's file in Finder.
+    Reveal,
 }
 
 /// The pane's own state: where it is scrolled to, how tall its content was.
@@ -516,16 +518,26 @@ impl Pane {
         let mut event = None;
         // i18n: noun: title of the side pane beside the download list that shows the selected download's picture and details (#1368)
         let caption = crate::i18n::tc("pane", "Preview");
-        if crate::chrome::side_pane(ui, left, right, top, bottom, caption, "preview") {
-            event = Some(Event::Close);
-        }
-        // Inside the frame, under its caption (as the Categories tree sits in its pane).
-        let inner = Rect::from_min_max(
-            pos2(left + 2.0, top + 18.0),
-            pos2(right - 3.0, bottom - 4.0),
-        );
-        ui.painter()
-            .rect_filled(winui::rect(inner), 0.0, crate::theme::colors().tree);
+        let mac = crate::mac::on();
+        // Inside the frame, under its caption (as the Categories tree sits in its pane); the
+        // Mac look's pane is the window's own side, a line before it (its button in the bar
+        // shows and hides it).
+        let inner = if mac {
+            let line = crate::theme::colors().tree_frame;
+            winui::fill_l(ui.painter(), left, top, left, bottom - 1.0, line);
+            Rect::from_min_max(pos2(left + 1.0, top), pos2(right, bottom))
+        } else {
+            if crate::chrome::side_pane(ui, left, right, top, bottom, caption, "preview") {
+                event = Some(Event::Close);
+            }
+            Rect::from_min_max(
+                pos2(left + 2.0, top + 18.0),
+                pos2(right - 3.0, bottom - 4.0),
+            )
+        };
+        let c = crate::theme::colors();
+        let ground = if mac { c.window } else { c.tree };
+        ui.painter().rect_filled(winui::rect(inner), 0.0, ground);
 
         // For screen readers: a pane named as its caption, what it shows read inside it; Tab
         // reaches it (the window gives it the keys), and a reader can move its focus there.
@@ -608,7 +620,27 @@ impl Pane {
         let end = match shows {
             Shows::Nothing => nothing(&body, x0, x1, area),
             Shows::Many(s) => many(&mut body, x0, x1, y0, s),
-            Shows::One(item) => one(&mut body, x0, x1, whole, y0, item),
+            Shows::One(item) => {
+                let end = one(&mut body, x0, x1, whole, y0, item);
+                if mac {
+                    let rc = Rect::from_min_size(pos2(x0, end + 14.0), vec2(x1 - x0, 26.0));
+                    let button = winui::button(
+                        &mut body,
+                        winui::rect(rc),
+                        // i18n: the preview pane's button on macOS: shows the download's file in Finder
+                        "Show in Finder",
+                        winui::ButtonKind::Normal,
+                        false,
+                        None,
+                    );
+                    if button.clicked() {
+                        event = Some(Event::Reveal);
+                    }
+                    rc.bottom() + 8.0
+                } else {
+                    end
+                }
+            }
         };
         self.content_h = (end - y0 + 2.0 * PAD).ceil();
 
@@ -1005,6 +1037,12 @@ fn one(ui: &mut Ui, x0: f32, x1: f32, whole: f32, y0: f32, item: &Item) -> f32 {
         "Finished:",
     ]
     .map(crate::i18n::t);
+    let mut labels = labels.to_vec();
+    if crate::mac::on() && !complete {
+        // `transfer`'s.
+        let more = ["Transfer rate:", "Time left:", "Resumable:", "Connections:"];
+        labels.extend(more.map(crate::i18n::t));
+    }
     let c = Cols::new(&p, x0, x1, &labels);
     // Status, and how far it is while it isn't finished.
     let mut status = item.status_text();
@@ -1051,6 +1089,9 @@ fn one(ui: &mut Ui, x0: f32, x1: f32, whole: f32, y0: f32, item: &Item) -> f32 {
         Value::Plain,
         "size",
     );
+    if crate::mac::on() && !complete {
+        y = transfer(ui, c, y, item);
+    }
     // Whether its file is still there (#1368's second idea).
     if complete {
         let (text, how) = match presence {
@@ -1129,6 +1170,44 @@ fn one(ui: &mut Ui, x0: f32, x1: f32, whole: f32, y0: f32, item: &Item) -> f32 {
         );
     }
     y - 8.0
+}
+
+/// The Mac look's inspector: how a download goes: its rate, the time left, whether it can be
+/// resumed, its connections and what each has brought.
+fn transfer(ui: &mut Ui, c: Cols, mut y: f32, item: &Item) -> f32 {
+    use crate::i18n::{ltr, t};
+    let snap = item.live.as_ref().map(|l| l.dl.snapshot());
+    if snap.is_some() {
+        let rate = ltr(&crate::model::rate(item.rate()));
+        y = field(ui, c, y, t("Transfer rate:"), &rate, Value::Plain, "rate");
+        let left = item.time_left();
+        if !left.is_empty() {
+            y = field(ui, c, y, t("Time left:"), &left, Value::Plain, "left");
+        }
+    }
+    if let Some(can) = item.resumable {
+        let said = if can { t("Yes") } else { t("No") };
+        // i18n: label in the preview pane: whether the download can be paused and continued later
+        let label = t("Resumable:");
+        y = field(ui, c, y, label, said, Value::Plain, "resumable");
+    }
+    let Some(snap) = snap.filter(|s| !s.segments.is_empty()) else {
+        return y;
+    };
+    let n = crate::i18n::integer(snap.connections.len() as u64);
+    // i18n: label in the preview pane: how many connections the download uses
+    y = field(ui, c, y, t("Connections:"), &n, Value::Plain, "connections");
+    if let Some(total) = item.size {
+        let parts: Vec<(u64, u64)> = snap
+            .segments
+            .iter()
+            .map(|s| (s.start, s.cursor.saturating_sub(s.start)))
+            .collect();
+        let bar = Rect::from_min_max(pos2(c.x0, y + 1.0), pos2(c.x1, y + 9.0));
+        crate::mac::segments(ui.painter(), bar, total, &parts);
+        y += 18.0;
+    }
+    y
 }
 
 /// The file type's name ("PDF File", "Compressed (zipped) Folder"), once per extension.

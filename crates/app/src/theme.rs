@@ -923,14 +923,21 @@ pub(crate) fn read_font(path: &std::path::Path) -> Option<Vec<u8>> {
 /// egui draws from the pages the system and every other program share instead of a private copy
 /// (some 6 MB at start); where it can't be mapped it is read. A file elsewhere is read.
 ///
-/// Linux and macOS read it: there nothing stops another program from cutting a mapped file
-/// short (a font package rewritten in place), and the next glyph egui read past its new end
-/// would end MDM (SIGBUS). Windows keeps the file from being written while it is mapped.
+/// Linux reads it: there nothing stops another program from cutting a mapped file short (a font
+/// package rewritten in place), and the next glyph egui read past its new end would end MDM
+/// (SIGBUS). Windows keeps the file from being written while it is mapped, and macOS's own fonts
+/// are on its sealed system volume, which nothing writes to (`unix::macos_map_system_font`): the
+/// CJK ones are 20 to 50 MB each. The Mac's other fonts are read.
 pub(crate) fn fonts_folder_font(path: &std::path::Path) -> Option<egui::FontData> {
     #[cfg(windows)]
-    if path.starts_with(font_dir())
-        && let Some(map) = crate::win32::map_file(path, MAX_CHOSEN_FONT_BYTES)
-    {
+    let map = path
+        .starts_with(font_dir())
+        .then(|| crate::win32::map_file(path, MAX_CHOSEN_FONT_BYTES))
+        .flatten();
+    #[cfg(target_os = "macos")]
+    let map = crate::unix::macos_map_system_font(path, MAX_CHOSEN_FONT_BYTES);
+    #[cfg(any(windows, target_os = "macos"))]
+    if let Some(map) = map {
         let face = text_face(map.as_ref());
         if !font_ok(path, map.as_ref(), face) {
             return None;
